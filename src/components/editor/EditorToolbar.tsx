@@ -16,6 +16,8 @@ import {
 	DialogTitle,
 } from "@/components/ui/dialog";
 import { MediaUpload, type UploadedFileData } from "@/components/MediaUpload";
+import { MediaSelector } from "@/components/MediaSelector";
+import type { MediaFile } from "@/types/media";
 import {
 	Bold,
 	Italic,
@@ -32,6 +34,7 @@ import {
 	Redo,
 	Link as LinkIcon,
 	Image as ImageIcon,
+	Library,
 } from "lucide-react";
 
 interface EditorToolbarProps {
@@ -40,6 +43,7 @@ interface EditorToolbarProps {
 
 export function EditorToolbar({ editor }: EditorToolbarProps) {
 	const [imageDialogOpen, setImageDialogOpen] = useState(false);
+	const [librarySelectorOpen, setLibrarySelectorOpen] = useState(false);
 
 	if (!editor) {
 		return null;
@@ -57,6 +61,13 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
 		editor.chain().focus().setImage({ src: file.url }).run();
 		// Close the dialog
 		setImageDialogOpen(false);
+	};
+
+	const handleMediaSelect = (file: MediaFile) => {
+		// Insert the selected media into the editor
+		if (file.isImage) {
+			editor.chain().focus().setImage({ src: file.url }).run();
+		}
 	};
 
 	return (
@@ -179,9 +190,17 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
 						<ToolbarButton
 							onClick={() => setImageDialogOpen(true)}
 							isActive={false}
-							title="Add Image"
+							title="Upload Image"
 						>
 							<ImageIcon className="h-4 w-4" />
+						</ToolbarButton>
+
+						<ToolbarButton
+							onClick={() => setLibrarySelectorOpen(true)}
+							isActive={false}
+							title="Insert from Library"
+						>
+							<Library className="h-4 w-4" />
 						</ToolbarButton>
 					</div>
 
@@ -224,6 +243,14 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
 					/>
 				</DialogContent>
 			</Dialog>
+
+			{/* Media Library Selector */}
+			<MediaSelector
+				open={librarySelectorOpen}
+				onOpenChange={setLibrarySelectorOpen}
+				onSelect={handleMediaSelect}
+				filter="images"
+			/>
 		</>
 	);
 }

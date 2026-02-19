@@ -17,6 +17,22 @@ export const createPostSchema = z.object({
 	status: postStatusSchema,
 	featuredImage: z.string().optional(),
 	tags: z.array(z.string()).optional(),
+	date: z.string().optional(),
+	metaTitle: z
+		.string()
+		.max(70, "Meta-Titel zu lang (max. 70 Zeichen)")
+		.optional(),
+	metaDescription: z
+		.string()
+		.max(160, "Meta-Description zu lang (max. 160 Zeichen)")
+		.optional(),
+	keywords: z.array(z.string()).optional(),
+	ogTitle: z.string().max(95, "OG-Titel zu lang (max. 95 Zeichen)").optional(),
+	ogDescription: z
+		.string()
+		.max(200, "OG-Description zu lang (max. 200 Zeichen)")
+		.optional(),
+	ogImage: z.string().optional(),
 	metadata: z.record(z.string(), z.any()).optional(),
 });
 
@@ -32,6 +48,13 @@ export const updatePostSchema = z.object({
 	status: postStatusSchema.optional(),
 	featuredImage: z.string().optional(),
 	tags: z.array(z.string()).optional(),
+	date: z.string().optional(),
+	metaTitle: z.string().max(70).optional(),
+	metaDescription: z.string().max(160).optional(),
+	keywords: z.array(z.string()).optional(),
+	ogTitle: z.string().max(95).optional(),
+	ogDescription: z.string().max(200).optional(),
+	ogImage: z.string().optional(),
 	metadata: z.record(z.string(), z.any()).optional(),
 });
 
@@ -51,6 +74,13 @@ export const postSchema = z.object({
 	createdAt: z.string(),
 	featuredImage: z.string().optional(),
 	tags: z.array(z.string()).optional(),
+	date: z.string().optional(),
+	metaTitle: z.string().max(70).optional(),
+	metaDescription: z.string().max(160).optional(),
+	keywords: z.array(z.string()).optional(),
+	ogTitle: z.string().max(95).optional(),
+	ogDescription: z.string().max(200).optional(),
+	ogImage: z.string().optional(),
 	metadata: z.record(z.string(), z.any()).optional(),
 });
 

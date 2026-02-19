@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Search, X, LayoutGrid, LayoutList, Plus } from "lucide-react";
 import Link from "next/link";
+import { TriggerDeploymentButton } from "./TriggerDeploymentButton";
 
 interface PostFiltersProps {
 	availableTags: string[];
@@ -97,6 +98,7 @@ export function PostFilters({
 					</p>
 				</div>
 				<div className="flex items-center gap-2">
+					<TriggerDeploymentButton />
 					<Button
 						variant={viewMode === "grid" ? "default" : "outline"}
 						size="icon"

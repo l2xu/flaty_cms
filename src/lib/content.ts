@@ -133,6 +133,66 @@ export async function getPublishedPosts(
 }
 
 /**
+ * Find all posts that reference a specific media file.
+ * Searches post.content (HTML) and post.featuredImage.
+ */
+export async function findPostsUsingMedia(
+	filename: string,
+): Promise<Array<{ id: string; title: string; slug: string; status: string }>> {
+	const allPosts = await getAllPosts();
+
+	return allPosts
+		.filter((post) => {
+			const inContent = post.content?.includes(filename) ?? false;
+			const inFeatured = post.featuredImage?.includes(filename) ?? false;
+			return inContent || inFeatured;
+		})
+		.map(({ id, title, slug, status }) => ({ id, title, slug, status }));
+}
+
+/**
+ * Remove all references to a media file from every post.
+ * - Strips <img> tags whose src contains the filename from post.content
+ * - Clears post.featuredImage when it references the filename
+ * Saves each affected post to disk.
+ */
+export async function removeMediaFromPosts(filename: string): Promise<void> {
+	const allPosts = await getAllPosts();
+
+	const updatedPosts = allPosts
+		.filter((post) => {
+			const inContent = post.content?.includes(filename) ?? false;
+			const inFeatured = post.featuredImage?.includes(filename) ?? false;
+			return inContent || inFeatured;
+		})
+		.map((post) => {
+			// Remove <img> tags referencing the file from HTML content
+			const updatedContent = post.content
+				? post.content.replace(
+						/<img[^>]*src="[^"]*\/([^"]*)"[^>]*\/?>/gi,
+						(match, srcFilename) => {
+							return srcFilename === filename ? "" : match;
+						},
+					)
+				: post.content;
+
+			// Clear featured image if it references this file
+			const updatedFeaturedImage = post.featuredImage?.includes(filename)
+				? undefined
+				: post.featuredImage;
+
+			return {
+				...post,
+				content: updatedContent,
+				featuredImage: updatedFeaturedImage,
+				updatedAt: new Date().toISOString(),
+			};
+		});
+
+	await Promise.all(updatedPosts.map((post) => savePost(post)));
+}
+
+/**
  * Get a post by slug
  * @param slug - The post slug
  * @returns Post or null if not found

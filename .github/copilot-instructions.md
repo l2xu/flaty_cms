@@ -381,9 +381,40 @@ NODE_ENV=production
 - Files: `lib/auth-helpers.ts`
 - Updated: All API routes, `src/middleware.ts`
 
-### Pending Features
+✅ **Media Library** (Feature #06)
 
-- Media Library (Feature #06)
+- Full media management interface with grid layout
+- **Browse & Preview:**
+  - Grid view with thumbnails for images
+  - Click to preview images in full-screen lightbox
+  - File information (name, size, upload date)
+- **Search & Filter:**
+  - Search by filename
+  - Filter by type (All, Images Only, Documents Only)
+  - Sort by date (newest/oldest), name (A-Z/Z-A), size (largest/smallest)
+- **File Actions:**
+  - Delete with confirmation dialog
+  - Rename files (keeps timestamp prefix)
+  - Copy URL to clipboard
+  - Download files
+- **Editor Integration:**
+  - "Insert from Library" button in TipTap toolbar
+  - MediaSelector modal for quick image selection
+  - Upload new files directly from selector
+- **API Endpoints:**
+  - `GET /api/media` - List all media files with metadata
+  - `GET /api/media/[filename]` - Get single file metadata
+  - `DELETE /api/media/[filename]` - Delete file
+  - `PATCH /api/media/[filename]` - Rename file
+- **Navigation:**
+  - Media link in header navigation
+  - Stats dashboard (total files, images, documents)
+- Files: `app/media/page.tsx`, `api/media/route.ts`, `api/media/[filename]/route.ts`, `components/MediaLibrary.tsx`, `components/MediaGrid.tsx`, `components/MediaSelector.tsx`, `components/editor/EditorToolbar.tsx` (updated)
+- Libraries: `lib/media.ts` (file scanning, metadata, rename, delete, formatting)
+- shadcn/ui components: dialog, input, select
+- Dependencies: `lucide-react` (icons)
+
+### Pending Features
 
 ## Project Structure
 
@@ -406,13 +437,18 @@ NODE_ENV=production
           /[slug]
             /route.ts       # ✅ GET single post by slug
         /media
+          /route.ts           # ✅ GET all media, List with metadata
           /upload
             /route.ts         # ✅ POST upload media files
           /serve
             /[...path]
               /route.ts       # ✅ GET serve uploaded files
+          /[filename]
+            /route.ts         # ✅ GET, DELETE, PATCH (rename) single file
       /login
         /page.tsx             # ✅ Login page
+      /media
+        /page.tsx             # ✅ Media library page
       /posts
         /page.tsx             # Redirect to / (for backward compatibility)
         /new/page.tsx         # ✅ Create post page
@@ -423,9 +459,9 @@ NODE_ENV=production
       /ui                     # ✅ shadcn components (form, input, textarea, button, table, card, badge, dialog, etc.)
       /editor                 # ✅ TipTap editor components
         /Editor.tsx           # ✅ Main editor component
-        /EditorToolbar.tsx    # ✅ Formatting toolbar with image upload
+        /EditorToolbar.tsx    # ✅ Formatting toolbar with image upload & library
         /extensions.ts        # ✅ TipTap extensions config
-      /Header.tsx             # ✅ Header with logo and logout
+      /Header.tsx             # ✅ Header with navigation (Posts, Media)
       /LoginForm.tsx          # ✅ Login form component
       /LogoutButton.tsx       # ✅ Logout button component
       /SessionProvider.tsx    # ✅ NextAuth session provider wrapper
@@ -436,6 +472,9 @@ NODE_ENV=production
       /PostForm.tsx           # ✅ Reusable form component
       /MediaUpload.tsx        # ✅ Media upload wrapper component
       /MediaDropzone.tsx      # ✅ Drag & drop zone component
+      /MediaLibrary.tsx       # ✅ Media library main component
+      /MediaGrid.tsx          # ✅ Media grid with actions (preview, delete, rename)
+      /MediaSelector.tsx      # ✅ Media selector modal for editor
     /lib
       /auth.ts                # ✅ NextAuth configuration (next-auth v5)
       /auth-api.ts            # ✅ API Key authentication (timing-safe comparison)
@@ -447,6 +486,7 @@ NODE_ENV=production
       /editor-utils.ts        # ✅ Editor helper functions (reading time, stats)
       /post-filters.ts        # ✅ Post filtering & sorting logic
       /upload.ts              # ✅ File upload utilities and validation
+      /media.ts               # ✅ Media file operations (scan, delete, rename, formatting)
       /webhook.ts             # ✅ Webhook sender (HMAC signatures, events)
     /types
       /post.ts                # ✅ Post type definitions

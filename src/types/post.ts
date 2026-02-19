@@ -46,6 +46,27 @@ export interface Post {
 	/** Array of tags for categorization */
 	tags?: string[];
 
+	/** Manual publication date (ISO 8601, overrides publishedAt for display) */
+	date?: string;
+
+	/** SEO meta title (falls back to title if empty) */
+	metaTitle?: string;
+
+	/** SEO meta description */
+	metaDescription?: string;
+
+	/** SEO keywords */
+	keywords?: string[];
+
+	/** Open Graph title (falls back to metaTitle or title if empty) */
+	ogTitle?: string;
+
+	/** Open Graph description (falls back to metaDescription if empty) */
+	ogDescription?: string;
+
+	/** Open Graph image URL */
+	ogImage?: string;
+
 	/** Custom metadata fields */
 	metadata?: Record<string, any>;
 }

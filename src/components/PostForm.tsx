@@ -29,7 +29,15 @@ import {
 } from "@/components/ui/select";
 import { Editor } from "@/components/editor/Editor";
 import { MediaUpload, type UploadedFileData } from "@/components/MediaUpload";
-import { X, Upload } from "lucide-react";
+import {
+	X,
+	Upload,
+	ChevronDown,
+	ChevronUp,
+	Search,
+	ArrowLeft,
+	FileText,
+} from "lucide-react";
 
 interface PostFormProps {
 	/** Existing post for edit mode, undefined for create mode */
@@ -46,6 +54,13 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 	const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 	const [lastSaved, setLastSaved] = useState<Date | null>(null);
 	const [showFeaturedImageUpload, setShowFeaturedImageUpload] = useState(false);
+	const [showOgImageUpload, setShowOgImageUpload] = useState(false);
+	const [seoOpen, setSeoOpen] = useState(false);
+	const [generalOpen, setGeneralOpen] = useState(true);
+	const [tagsInput, setTagsInput] = useState(post?.tags?.join(", ") || "");
+	const [keywordsInput, setKeywordsInput] = useState(
+		post?.keywords?.join(", ") || "",
+	);
 
 	// Initialize form with default values
 	const form = useForm<CreatePostInput>({
@@ -58,6 +73,13 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 			status: post?.status || "draft",
 			featuredImage: post?.featuredImage || "",
 			tags: post?.tags || [],
+			date: post?.date || "",
+			metaTitle: post?.metaTitle || "",
+			metaDescription: post?.metaDescription || "",
+			keywords: post?.keywords || [],
+			ogTitle: post?.ogTitle || "",
+			ogDescription: post?.ogDescription || "",
+			ogImage: post?.ogImage || "",
 			metadata: post?.metadata || {},
 		},
 	});
@@ -66,9 +88,7 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 	const watchTitle = form.watch("title");
 	useEffect(() => {
 		if (watchTitle && !isEditMode) {
-			// Only auto-generate slug in create mode
 			const slug = slugify(watchTitle);
-			// Store it in metadata for now (will be used by backend)
 			form.setValue("metadata.slug", slug, { shouldDirty: false });
 		}
 	}, [watchTitle, isEditMode, form]);
@@ -91,7 +111,6 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 				e.returnValue = "";
 			}
 		};
-
 		window.addEventListener("beforeunload", handleBeforeUnload);
 		return () => window.removeEventListener("beforeunload", handleBeforeUnload);
 	}, [hasUnsavedChanges]);
@@ -99,7 +118,6 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 	// Auto-save function
 	const autoSave = useCallback(async () => {
 		if (!isEditMode || !hasUnsavedChanges || isSubmitting) return;
-
 		setIsAutoSaving(true);
 		try {
 			const values = form.getValues();
@@ -108,12 +126,10 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({ ...values, status: "draft" }),
 			});
-
 			if (!response.ok) throw new Error("Auto-save failed");
-
 			setLastSaved(new Date());
 			setHasUnsavedChanges(false);
-			form.reset(values); // Reset dirty state
+			form.reset(values);
 		} catch (error) {
 			console.error("Auto-save error:", error);
 		} finally {
@@ -124,11 +140,9 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 	// Auto-save interval (every 30 seconds)
 	useEffect(() => {
 		if (!isEditMode) return;
-
 		const interval = setInterval(() => {
 			autoSave();
-		}, 30000); // 30 seconds
-
+		}, 30000);
 		return () => clearInterval(interval);
 	}, [autoSave, isEditMode]);
 
@@ -138,32 +152,26 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 		try {
 			const url = isEditMode ? `/api/posts/${post.id}` : "/api/posts";
 			const method = isEditMode ? "PATCH" : "POST";
-
 			const response = await fetch(url, {
 				method,
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify(values),
 			});
-
 			if (!response.ok) {
 				const error = await response.json();
 				throw new Error(error.message || "Failed to save post");
 			}
-
 			const result = await response.json();
 			const savedPost: Post = result.data;
 			setHasUnsavedChanges(false);
 			form.reset(values);
 			setLastSaved(new Date());
-
 			toast.success(
 				isEditMode ? "Post updated successfully" : "Post created successfully",
 			);
-
 			if (onSuccess) {
 				onSuccess(savedPost);
 			} else if (!isEditMode) {
-				// Redirect to edit page after creation
 				router.push(`/posts/${savedPost.id}/edit`);
 			}
 		} catch (error) {
@@ -178,17 +186,13 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 	// Delete post
 	const handleDelete = async () => {
 		if (!isEditMode) return;
-
 		if (!confirm("Are you sure you want to delete this post?")) return;
-
 		setIsSubmitting(true);
 		try {
 			const response = await fetch(`/api/posts/${post.id}`, {
 				method: "DELETE",
 			});
-
 			if (!response.ok) throw new Error("Failed to delete post");
-
 			toast.success("Post deleted successfully");
 			router.push("/posts");
 		} catch (error) {
@@ -200,26 +204,21 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 		}
 	};
 
-	// Publish post
+	// Publish post (kept for status-based publishing via form)
 	const handlePublish = async () => {
 		if (!isEditMode) {
-			// Create as published
 			const values = form.getValues();
 			await onSubmit({ ...values, status: "published" });
 		} else {
-			// Update and publish
 			setIsSubmitting(true);
 			try {
 				const response = await fetch(`/api/posts/${post.id}/publish`, {
 					method: "POST",
 				});
-
 				if (!response.ok) throw new Error("Failed to publish post");
-
 				const result = await response.json();
 				const publishedPost: Post = result.data.post;
 				toast.success("Post published successfully");
-
 				if (onSuccess) {
 					onSuccess(publishedPost);
 				} else {
@@ -238,255 +237,503 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 	return (
 		<Form {...form}>
 			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-				{/* Header with Action Buttons */}
-				<div className="flex flex-col gap-4 pb-6 border-b">
-					<div className="flex items-center justify-between">
+				{/* ── Header ─────────────────────────────────────────── */}
+				<div className="flex items-center justify-between pb-6 border-b">
+					<div className="flex items-center gap-3">
+						<Button
+							type="button"
+							variant="ghost"
+							size="icon"
+							onClick={() => router.push("/")}
+							title="Back to Posts"
+						>
+							<ArrowLeft className="h-5 w-5" />
+						</Button>
 						<div>
 							<h1 className="text-3xl font-bold">
-								{isEditMode ? "Post bearbeiten" : "Neuer Post"}
+								{isEditMode ? "Edit Post" : "New Post"}
 							</h1>
 							{isEditMode && (
 								<p className="text-sm text-muted-foreground mt-1">
-									{isAutoSaving && "Wird gespeichert..."}
+									{isAutoSaving && "Saving..."}
 									{lastSaved && !isAutoSaving && (
-										<>Zuletzt gespeichert: {lastSaved.toLocaleTimeString()}</>
+										<>Last saved: {lastSaved.toLocaleTimeString()}</>
 									)}
 									{hasUnsavedChanges && !isAutoSaving && !lastSaved && (
-										<>Nicht gespeicherte Änderungen</>
+										<>Unsaved changes</>
 									)}
 								</p>
 							)}
 						</div>
-						<div className="flex flex-wrap gap-2">
+					</div>
+					<div className="flex gap-2">
+						{isEditMode && (
 							<Button
 								type="button"
-								variant="outline"
-								onClick={() => router.push("/")}
-							>
-								Zurück zu Posts
-							</Button>
-							{isEditMode && (
-								<Button
-									type="button"
-									variant="destructive"
-									disabled={isSubmitting}
-									onClick={handleDelete}
-								>
-									Löschen
-								</Button>
-							)}
-							<Button type="submit" variant="secondary" disabled={isSubmitting}>
-								{isSubmitting ? "Wird gespeichert..." : "Als Entwurf speichern"}
-							</Button>
-							<Button
-								type="button"
-								variant="default"
+								variant="destructive"
 								disabled={isSubmitting}
-								onClick={handlePublish}
+								onClick={handleDelete}
 							>
-								{isSubmitting ? "Wird veröffentlicht..." : "Veröffentlichen"}
+								Delete
 							</Button>
-						</div>
+						)}
+						<Button type="submit" disabled={isSubmitting}>
+							{isSubmitting ? "Saving..." : "Save"}
+						</Button>
 					</div>
 				</div>
 
-				{/* Important Info Section */}
-				<div className="grid gap-6 md:grid-cols-2">
-					{/* Title */}
-					<FormField
-						control={form.control}
-						name="title"
-						render={({ field }) => (
-							<FormItem className="md:col-span-2">
-								<FormLabel>Titel *</FormLabel>
-								<FormControl>
-									<Input
-										placeholder="Titel eingeben"
-										{...field}
-										className="text-lg"
-									/>
-								</FormControl>
-								<FormMessage />
-							</FormItem>
+				{/* ── General Information ────────────────────────────── */}
+				<div className="border rounded-lg">
+					<button
+						type="button"
+						className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-muted/50 transition-colors rounded-lg"
+						onClick={() => setGeneralOpen((v) => !v)}
+					>
+						<div className="flex items-center gap-2">
+							<FileText className="h-4 w-4 text-muted-foreground" />
+							<span className="font-semibold">General Information</span>
+						</div>
+						{generalOpen ? (
+							<ChevronUp className="h-4 w-4 text-muted-foreground" />
+						) : (
+							<ChevronDown className="h-4 w-4 text-muted-foreground" />
 						)}
-					/>
+					</button>
 
-					{/* Author */}
-					<FormField
-						control={form.control}
-						name="author"
-						render={({ field }) => (
-							<FormItem>
-								<FormLabel>Autor *</FormLabel>
-								<FormControl>
-									<Input placeholder="Autor Name" {...field} />
-								</FormControl>
-								<FormMessage />
-							</FormItem>
-						)}
-					/>
-
-					{/* Status */}
-					<FormField
-						control={form.control}
-						name="status"
-						render={({ field }) => (
-							<FormItem>
-								<FormLabel>Status</FormLabel>
-								<Select
-									onValueChange={field.onChange}
-									defaultValue={field.value}
-								>
-									<FormControl>
-										<SelectTrigger>
-											<SelectValue placeholder="Status auswählen" />
-										</SelectTrigger>
-									</FormControl>
-									<SelectContent>
-										<SelectItem value="draft">Entwurf</SelectItem>
-										<SelectItem value="published">Veröffentlicht</SelectItem>
-									</SelectContent>
-								</Select>
-								<FormMessage />
-							</FormItem>
-						)}
-					/>
-
-					{/* Tags */}
-					<FormField
-						control={form.control}
-						name="tags"
-						render={({ field }) => (
-							<FormItem className="md:col-span-2">
-								<FormLabel>Tags</FormLabel>
-								<FormControl>
-									<Input
-										placeholder="tag1, tag2, tag3"
-										value={field.value?.join(", ") || ""}
-										onChange={(e) => {
-											const tags = e.target.value
-												.split(",")
-												.map((tag) => tag.trim())
-												.filter((tag) => tag.length > 0);
-											field.onChange(tags);
-										}}
-									/>
-								</FormControl>
-								<FormDescription>Kommagetrennte Liste von Tags</FormDescription>
-								<FormMessage />
-							</FormItem>
-						)}
-					/>
-
-					{/* Featured Image */}
-					<FormField
-						control={form.control}
-						name="featuredImage"
-						render={({ field }) => (
-							<FormItem className="md:col-span-2">
-								<FormLabel>Titelbild</FormLabel>
-								<FormControl>
-									<div className="space-y-4">
-										{/* Image Preview */}
-										{field.value && (
-											<div className="relative inline-block">
-												<img
-													src={field.value}
-													alt="Titelbild Vorschau"
-													className="max-w-sm rounded-lg border border-gray-200 dark:border-gray-800"
+					{generalOpen && (
+						<div className="px-4 pb-6 pt-4 border-t space-y-6">
+							<div className="grid gap-6 md:grid-cols-2">
+								{/* Title */}
+								<FormField
+									control={form.control}
+									name="title"
+									render={({ field }) => (
+										<FormItem className="md:col-span-2">
+											<FormLabel>Title *</FormLabel>
+											<FormControl>
+												<Input
+													placeholder="Enter title"
+													{...field}
+													className="text-lg"
 												/>
-												<button
-													type="button"
-													onClick={() => {
-														field.onChange("");
-														setShowFeaturedImageUpload(false);
-													}}
-													className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors"
-												>
-													<X className="h-4 w-4" />
-												</button>
-											</div>
-										)}
+											</FormControl>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
 
-										{/* Upload Component */}
-										{!field.value && showFeaturedImageUpload && (
-											<div className="border border-gray-200 dark:border-gray-800 rounded-lg p-4">
-												<MediaUpload
-													onUploadComplete={(file: UploadedFileData) => {
-														field.onChange(file.url);
-														setShowFeaturedImageUpload(false);
-														setHasUnsavedChanges(true);
-													}}
-													autoUpload={true}
-													showUploadButton={false}
-													maxFiles={1}
-												/>
-											</div>
-										)}
+								{/* Author */}
+								<FormField
+									control={form.control}
+									name="author"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Author *</FormLabel>
+											<FormControl>
+												<Input placeholder="Author name" {...field} />
+											</FormControl>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
 
-										{/* Upload Button */}
-										{!field.value && !showFeaturedImageUpload && (
-											<Button
-												type="button"
-												variant="outline"
-												onClick={() => setShowFeaturedImageUpload(true)}
+								{/* Status */}
+								<FormField
+									control={form.control}
+									name="status"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Status</FormLabel>
+											<Select
+												onValueChange={field.onChange}
+												defaultValue={field.value}
 											>
-												<Upload className="mr-2 h-4 w-4" />
-												Titelbild hochladen
-											</Button>
-										)}
-									</div>
-								</FormControl>
-								<FormDescription>
-									Bild hochladen, das als Titelbild des Posts erscheint
-								</FormDescription>
-								<FormMessage />
-							</FormItem>
-						)}
-					/>
+												<FormControl>
+													<SelectTrigger>
+														<SelectValue placeholder="Select status" />
+													</SelectTrigger>
+												</FormControl>
+												<SelectContent>
+													<SelectItem value="draft">Draft</SelectItem>
+													<SelectItem value="published">Published</SelectItem>
+												</SelectContent>
+											</Select>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+
+								{/* Tags */}
+								<FormField
+									control={form.control}
+									name="tags"
+									render={({ field }) => (
+										<FormItem className="md:col-span-2">
+											<FormLabel>Tags</FormLabel>
+											<FormControl>
+												<Input
+													placeholder="tag1, tag2, tag3"
+													value={tagsInput}
+													onChange={(e) => {
+														setTagsInput(e.target.value);
+														const tags = e.target.value
+															.split(",")
+															.map((t) => t.trim())
+															.filter((t) => t.length > 0);
+														field.onChange(tags);
+													}}
+												/>
+											</FormControl>
+											<FormDescription>
+												Comma-separated list of tags
+											</FormDescription>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+
+								{/* Featured Image */}
+								<FormField
+									control={form.control}
+									name="featuredImage"
+									render={({ field }) => (
+										<FormItem className="md:col-span-2">
+											<FormLabel>Featured Image</FormLabel>
+											<FormControl>
+												<div className="space-y-4">
+													{field.value && (
+														<div className="relative inline-block">
+															<img
+																src={field.value}
+																alt="Featured image preview"
+																className="max-w-sm rounded-lg border border-gray-200 dark:border-gray-800"
+															/>
+															<button
+																type="button"
+																onClick={() => {
+																	field.onChange("");
+																	setShowFeaturedImageUpload(false);
+																}}
+																className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors"
+															>
+																<X className="h-4 w-4" />
+															</button>
+														</div>
+													)}
+													{!field.value && showFeaturedImageUpload && (
+														<div className="border border-gray-200 dark:border-gray-800 rounded-lg p-4">
+															<MediaUpload
+																onUploadComplete={(file: UploadedFileData) => {
+																	field.onChange(file.url);
+																	setShowFeaturedImageUpload(false);
+																	setHasUnsavedChanges(true);
+																}}
+																autoUpload={true}
+																showUploadButton={false}
+																maxFiles={1}
+															/>
+														</div>
+													)}
+													{!field.value && !showFeaturedImageUpload && (
+														<Button
+															type="button"
+															variant="outline"
+															onClick={() => setShowFeaturedImageUpload(true)}
+														>
+															<Upload className="mr-2 h-4 w-4" />
+															Upload featured image
+														</Button>
+													)}
+												</div>
+											</FormControl>
+											<FormDescription>
+												Upload an image to use as the post&apos;s featured image
+											</FormDescription>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+							</div>
+
+							{/* Excerpt */}
+							<FormField
+								control={form.control}
+								name="excerpt"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Excerpt</FormLabel>
+										<FormControl>
+											<Textarea
+												placeholder="Optional short excerpt"
+												className="min-h-20"
+												{...field}
+											/>
+										</FormControl>
+										<FormDescription>
+											A short summary of the post (max. 500 characters)
+										</FormDescription>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+						</div>
+					)}
 				</div>
 
-				{/* Excerpt */}
-				<FormField
-					control={form.control}
-					name="excerpt"
-					render={({ field }) => (
-						<FormItem>
-							<FormLabel>Zusammenfassung</FormLabel>
-							<FormControl>
-								<Textarea
-									placeholder="Optionale kurze Zusammenfassung"
-									className="min-h-20"
-									{...field}
-								/>
-							</FormControl>
-							<FormDescription>
-								Eine kurze Zusammenfassung des Posts (max. 500 Zeichen)
-							</FormDescription>
-							<FormMessage />
-						</FormItem>
-					)}
-				/>
-
-				{/* Content Section */}
-				<div className="pt-6 border-t">
+				{/* ── Content ────────────────────────────────────────── */}
+				<div>
 					<FormField
 						control={form.control}
 						name="content"
 						render={({ field }) => (
 							<FormItem>
-								<FormLabel className="text-lg">Inhalt *</FormLabel>
+								<FormLabel className="text-lg">Content *</FormLabel>
 								<FormControl>
 									<Editor
 										content={field.value}
 										onChange={field.onChange}
-										placeholder="Schreibe deinen Post..."
+										placeholder="Write your post..."
 									/>
 								</FormControl>
 								<FormMessage />
 							</FormItem>
 						)}
 					/>
+				</div>
+
+				{/* ── SEO & Meta ──────────────────────────────────────── */}
+				<div className="border rounded-lg">
+					<button
+						type="button"
+						className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-muted/50 transition-colors rounded-lg"
+						onClick={() => setSeoOpen((v) => !v)}
+					>
+						<div className="flex items-center gap-2">
+							<Search className="h-4 w-4 text-muted-foreground" />
+							<span className="font-semibold">SEO &amp; Meta</span>
+						</div>
+						{seoOpen ? (
+							<ChevronUp className="h-4 w-4 text-muted-foreground" />
+						) : (
+							<ChevronDown className="h-4 w-4 text-muted-foreground" />
+						)}
+					</button>
+
+					{seoOpen && (
+						<div className="px-4 pb-6 pt-2 space-y-6 border-t">
+							{/* Publication Date */}
+							<FormField
+								control={form.control}
+								name="date"
+								render={({ field }) => (
+									<FormItem>
+										<FormLabel>Publication Date</FormLabel>
+										<FormControl>
+											<Input type="date" {...field} />
+										</FormControl>
+										<FormDescription>
+											Date displayed externally as the publication date
+										</FormDescription>
+										<FormMessage />
+									</FormItem>
+								)}
+							/>
+
+							{/* Meta Tags */}
+							<div>
+								<h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+									Meta-Tags
+								</h3>
+							</div>
+
+							<div className="grid gap-4 md:grid-cols-2">
+								<FormField
+									control={form.control}
+									name="metaTitle"
+									render={({ field }) => (
+										<FormItem className="md:col-span-2">
+											<FormLabel>Meta Title</FormLabel>
+											<FormControl>
+												<Input
+													placeholder="SEO title (defaults to post title)"
+													{...field}
+												/>
+											</FormControl>
+											<FormDescription>
+												Max. 70 characters · current: {field.value?.length ?? 0}
+											</FormDescription>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+
+								<FormField
+									control={form.control}
+									name="metaDescription"
+									render={({ field }) => (
+										<FormItem className="md:col-span-2">
+											<FormLabel>Meta-Description</FormLabel>
+											<FormControl>
+												<Textarea
+													placeholder="Short description for search engines"
+													className="min-h-20 resize-none"
+													{...field}
+												/>
+											</FormControl>
+											<FormDescription>
+												Max. 160 characters · current:{" "}
+												{field.value?.length ?? 0}
+											</FormDescription>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+
+								{/* Keywords */}
+								<FormField
+									control={form.control}
+									name="keywords"
+									render={({ field }) => (
+										<FormItem className="md:col-span-2">
+											<FormLabel>Keywords</FormLabel>
+											<FormControl>
+												<Input
+													placeholder="keyword1, keyword2, keyword3"
+													value={keywordsInput}
+													onChange={(e) => {
+														setKeywordsInput(e.target.value);
+														const kw = e.target.value
+															.split(",")
+															.map((k) => k.trim())
+															.filter((k) => k.length > 0);
+														field.onChange(kw);
+													}}
+												/>
+											</FormControl>
+											<FormDescription>
+												Comma-separated list of keywords
+											</FormDescription>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+							</div>
+
+							{/* Open Graph */}
+							<div className="pt-2">
+								<h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
+									Open Graph (Social Media)
+								</h3>
+							</div>
+
+							<div className="grid gap-4 md:grid-cols-2">
+								<FormField
+									control={form.control}
+									name="ogTitle"
+									render={({ field }) => (
+										<FormItem className="md:col-span-2">
+											<FormLabel>OG Title</FormLabel>
+											<FormControl>
+												<Input
+													placeholder="Title for social media preview (defaults to meta title)"
+													{...field}
+												/>
+											</FormControl>
+											<FormDescription>
+												Max. 95 characters · current: {field.value?.length ?? 0}
+											</FormDescription>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+
+								<FormField
+									control={form.control}
+									name="ogDescription"
+									render={({ field }) => (
+										<FormItem className="md:col-span-2">
+											<FormLabel>OG Description</FormLabel>
+											<FormControl>
+												<Textarea
+													placeholder="Description for social media preview (defaults to meta description)"
+													className="min-h-20 resize-none"
+													{...field}
+												/>
+											</FormControl>
+											<FormDescription>
+												Max. 200 characters · current:{" "}
+												{field.value?.length ?? 0}
+											</FormDescription>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+
+								<FormField
+									control={form.control}
+									name="ogImage"
+									render={({ field }) => (
+										<FormItem className="md:col-span-2">
+											<FormLabel>OG Image</FormLabel>
+											<FormControl>
+												<div className="space-y-4">
+													{field.value && (
+														<div className="relative inline-block">
+															<img
+																src={field.value}
+																alt="OG image preview"
+																className="max-w-sm rounded-lg border border-gray-200 dark:border-gray-800"
+															/>
+															<button
+																type="button"
+																onClick={() => {
+																	field.onChange("");
+																	setShowOgImageUpload(false);
+																}}
+																className="absolute top-2 right-2 p-1 bg-red-500 text-white rounded-full hover:bg-red-600 transition-colors"
+															>
+																<X className="h-4 w-4" />
+															</button>
+														</div>
+													)}
+													{!field.value && showOgImageUpload && (
+														<div className="border border-gray-200 dark:border-gray-800 rounded-lg p-4">
+															<MediaUpload
+																onUploadComplete={(file: UploadedFileData) => {
+																	field.onChange(file.url);
+																	setShowOgImageUpload(false);
+																	setHasUnsavedChanges(true);
+																}}
+																autoUpload={true}
+																showUploadButton={false}
+																maxFiles={1}
+															/>
+														</div>
+													)}
+													{!field.value && !showOgImageUpload && (
+														<Button
+															type="button"
+															variant="outline"
+															onClick={() => setShowOgImageUpload(true)}
+														>
+															<Upload className="mr-2 h-4 w-4" />
+															Upload OG image
+														</Button>
+													)}
+												</div>
+											</FormControl>
+											<FormDescription>
+												Image for social media preview (recommended: 1200×630
+												px)
+											</FormDescription>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+							</div>
+						</div>
+					)}
 				</div>
 			</form>
 		</Form>

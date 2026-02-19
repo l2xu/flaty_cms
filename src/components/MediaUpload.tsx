@@ -3,6 +3,14 @@
 import { useState, useCallback } from "react";
 import { MediaDropzone } from "./MediaDropzone";
 import { Button } from "./ui/button";
+import {
+	Dialog,
+	DialogContent,
+	DialogDescription,
+	DialogHeader,
+	DialogTitle,
+	DialogTrigger,
+} from "./ui/dialog";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 
@@ -20,6 +28,7 @@ export interface MediaUploadProps {
 	className?: string;
 	autoUpload?: boolean;
 	showUploadButton?: boolean;
+	children?: React.ReactNode;
 }
 
 export function MediaUpload({
@@ -29,9 +38,11 @@ export function MediaUpload({
 	className,
 	autoUpload = false,
 	showUploadButton = true,
+	children,
 }: MediaUploadProps) {
 	const [files, setFiles] = useState<File[]>([]);
 	const [uploading, setUploading] = useState(false);
+	const [dialogOpen, setDialogOpen] = useState(false);
 
 	const handleDrop = useCallback(
 		async (acceptedFiles: File[]) => {
@@ -75,6 +86,7 @@ export function MediaUpload({
 
 			// Clear files after successful upload
 			setFiles([]);
+			setDialogOpen(false);
 		} catch (error) {
 			const errorMessage =
 				error instanceof Error ? error.message : "Upload failed";
@@ -97,6 +109,48 @@ export function MediaUpload({
 		setFiles((prev) => prev.filter((_, i) => i !== index));
 	};
 
+	// If children are provided, render as dialog trigger
+	if (children) {
+		return (
+			<Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+				<DialogTrigger asChild>{children}</DialogTrigger>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>Upload Files</DialogTitle>
+						<DialogDescription>
+							Upload images or documents to your media library
+						</DialogDescription>
+					</DialogHeader>
+					<MediaDropzone
+						onDrop={handleDrop}
+						maxFiles={maxFiles}
+						disabled={uploading}
+						showPreview={!autoUpload}
+						files={files}
+						onRemoveFile={handleRemoveFile}
+					/>
+					{showUploadButton && !autoUpload && files.length > 0 && (
+						<Button
+							onClick={handleUpload}
+							disabled={uploading}
+							className="mt-4 w-full"
+						>
+							{uploading ? (
+								<>
+									<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+									Uploading...
+								</>
+							) : (
+								`Upload ${files.length} ${files.length === 1 ? "file" : "files"}`
+							)}
+						</Button>
+					)}
+				</DialogContent>
+			</Dialog>
+		);
+	}
+
+	// Default inline rendering
 	return (
 		<div className={className}>
 			<MediaDropzone

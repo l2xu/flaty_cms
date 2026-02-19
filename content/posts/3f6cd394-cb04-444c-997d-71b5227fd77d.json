@@ -2,18 +2,29 @@
   "id": "3f6cd394-cb04-444c-997d-71b5227fd77d",
   "title": "Willkommen bei Flaty CMS 2",
   "slug": "willkommen-bei-flaty-cms-2",
-  "content": "<h2>Hallo Welt, das ist mein Beitrag e</h2><p>Cool, oder?</p><p></p><img class=\"rounded-lg max-w-full h-auto\" src=\"/api/media/serve/1771095720788-carbon-2-.webp\"><p></p><h3>Absolut genial sowas ;D</h3><p>Sint consectetur id elit excepteur. Aliquip Lorem elit in magna quis proident do do eiusmod excepteur commodo ex veniam. Elit in id deserunt sunt qui eiusmod magna cupidatat sint nostrud occaecat sunt anim. Nulla deserunt cupidatat excepteur do dolor sunt proident nostrud ad. Quis et deserunt in amet in laboris ex elit irure esse labore ea minim. Laboris nisi aliquip nostrud minim Lorem eiusmod aliquip eu. Incididunt nisi deserunt officia minim magna cillum sit consectetur ut adipisicing. Amet anim sint reprehenderit. Enim in culpa officia sint culpa dolore commodo. Minim eiusmod incididunt quis eu cillum nisi Lorem.</p><p></p><p>Sint consectetur id elit excepteur. Aliquip Lorem elit in magna quis proident do do eiusmod excepteur commodo ex veniam. Elit in id deserunt sunt qui eiusmod magna cupidatat sint nostrud occaecat sunt anim. Nulla deserunt cupidatat excepteur do dolor sunt proident nostrud ad. Quis et deserunt in amet in laboris ex elit irure esse labore ea minim. Laboris nisi aliquip nostrud minim Lorem eiusmod aliquip eu. Incididunt nisi deserunt officia minim magna cillum sit consectetur ut adipisicing. Amet anim sint reprehenderit. Enim in culpa officia sint culpa dolore commodo. Minim eiusmod incididunt quis eu cillum nisi Lorem.</p><p></p><p></p><p></p>",
+  "content": "<h2>Hallo Emmy</h2><p>Cool, oder?</p><p></p><img class=\"rounded-lg max-w-full h-auto\" src=\"/api/media/serve/1771095720788-carbon-2-.webp\"><p></p><h3>Absolut genial sowas ;D</h3><p>Sint consectetur id elit excepteur. Aliquip Lorem elit in magna quis proident do do eiusmod excepteur commodo ex veniam. Elit in id deserunt sunt qui eiusmod magna cupidatat sint nostrud occaecat sunt anim. Nulla deserunt cupidatat excepteur do dolor sunt proident nostrud ad. Quis et deserunt in amet in laboris ex elit irure esse labore ea minim. Laboris nisi aliquip nostrud minim Lorem eiusmod aliquip eu. Incididunt nisi deserunt officia minim magna cillum sit consectetur ut adipisicing. Amet anim sint reprehenderit. Enim in culpa officia sint culpa dolore commodo. Minim eiusmod incididunt quis eu cillum nisi Lorem.</p><p></p><p>Sint consectetur id elit excepteur. Aliquip Lorem elit in magna quis proident do do eiusmod excepteur commodo ex veniam. Elit in id deserunt sunt qui eiusmod magna cupidatat sint nostrud occaecat sunt anim. Nulla deserunt cupidatat excepteur do dolor sunt proident nostrud ad. Quis et deserunt in amet in laboris ex elit irure esse labore ea minim. Laboris nisi aliquip nostrud minim Lorem eiusmod aliquip eu. Incididunt nisi deserunt officia minim magna cillum sit consectetur ut adipisicing. Amet anim sint reprehenderit. Enim in culpa officia sint culpa dolore commodo. Minim eiusmod incididunt quis eu cillum nisi Lorem.</p><p></p><p></p><p></p>",
   "excerpt": "Der erste Beitrag im neuen CMS-System",
   "author": "Lukas Weihrauch",
-  "status": "published",
+  "status": "draft",
   "createdAt": "2026-02-14T13:45:19.766Z",
-  "updatedAt": "2026-02-14T22:01:04.588Z",
+  "updatedAt": "2026-02-19T08:15:45.114Z",
   "tags": [
     "CMS",
     "Flat-File",
-    "Next.js"
+    "Next.jsTest",
+    "Lol"
   ],
   "publishedAt": "2026-02-14T20:30:21.270Z",
   "featuredImage": "/api/media/serve/1771106457633-CleanShot-2026-02-07-at-09.41.56.webp",
-  "metadata": {}
+  "metadata": {},
+  "date": "2026-02-22",
+  "metaTitle": "test",
+  "metaDescription": "tetetetette",
+  "keywords": [
+    "keyowrdsdas",
+    "antoher keyword"
+  ],
+  "ogTitle": "Hallo",
+  "ogDescription": "DaSdeqw",
+  "ogImage": "/api/media/serve/1771487086353-CleanShot-2026-02-18-at-22.34.08.webp"
 }
