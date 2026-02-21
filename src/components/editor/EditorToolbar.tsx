@@ -35,7 +35,18 @@ import {
 	Link as LinkIcon,
 	Image as ImageIcon,
 	Library,
+	MousePointerClick,
+	Info,
 } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+	Select,
+	SelectContent,
+	SelectItem,
+	SelectTrigger,
+	SelectValue,
+} from "@/components/ui/select";
 
 interface EditorToolbarProps {
 	editor: Editor | null;
@@ -44,10 +55,41 @@ interface EditorToolbarProps {
 export function EditorToolbar({ editor }: EditorToolbarProps) {
 	const [imageDialogOpen, setImageDialogOpen] = useState(false);
 	const [librarySelectorOpen, setLibrarySelectorOpen] = useState(false);
+	const [buttonDialogOpen, setButtonDialogOpen] = useState(false);
+
+	// Button insert form state
+	const [btnLabel, setBtnLabel] = useState("Click here");
+	const [btnHref, setBtnHref] = useState("");
+	const [btnTarget, setBtnTarget] = useState("_self");
 
 	if (!editor) {
 		return null;
 	}
+
+	const openButtonDialog = () => {
+		// Reset form to defaults each time
+		setBtnLabel("Click here");
+		setBtnHref("");
+		setBtnTarget("_self");
+		setButtonDialogOpen(true);
+	};
+
+	const insertButton = () => {
+		if (!btnHref) return;
+		editor
+			.chain()
+			.focus()
+			.insertContent({
+				type: "customButton",
+				attrs: {
+					label: btnLabel || "Click here",
+					href: btnHref,
+					target: btnTarget,
+				},
+			})
+			.run();
+		setButtonDialogOpen(false);
+	};
 
 	const addLink = () => {
 		const url = window.prompt("Enter URL:");
@@ -204,6 +246,25 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
 						</ToolbarButton>
 					</div>
 
+					{/* Custom Elements */}
+					<div className="flex gap-1 pr-2 border-r border-gray-200 dark:border-gray-800">
+						<ToolbarButton
+							onClick={openButtonDialog}
+							isActive={editor.isActive("customButton")}
+							title="Insert Button / CTA"
+						>
+							<MousePointerClick className="h-4 w-4" />
+						</ToolbarButton>
+
+						<ToolbarButton
+							onClick={() => editor.chain().focus().toggleCallout().run()}
+							isActive={editor.isActive("callout")}
+							title="Callout Box (Cmd+Shift+C)"
+						>
+							<Info className="h-4 w-4" />
+						</ToolbarButton>
+					</div>
+
 					{/* History */}
 					<div className="flex gap-1">
 						<ToolbarButton
@@ -251,6 +312,66 @@ export function EditorToolbar({ editor }: EditorToolbarProps) {
 				onSelect={handleMediaSelect}
 				filter="images"
 			/>
+
+			{/* Insert Button Dialog */}
+			<Dialog open={buttonDialogOpen} onOpenChange={setButtonDialogOpen}>
+				<DialogContent>
+					<DialogHeader>
+						<DialogTitle>Insert Button</DialogTitle>
+						<DialogDescription>
+							Adds a styled CTA link button to your post content.
+						</DialogDescription>
+					</DialogHeader>
+
+					<div className="flex flex-col gap-4">
+						<div className="flex flex-col gap-1.5">
+							<Label htmlFor="insert-btn-label">Label</Label>
+							<Input
+								id="insert-btn-label"
+								value={btnLabel}
+								onChange={(e) => setBtnLabel(e.target.value)}
+								placeholder="Click here"
+							/>
+						</div>
+
+						<div className="flex flex-col gap-1.5">
+							<Label htmlFor="insert-btn-href">URL</Label>
+							<Input
+								id="insert-btn-href"
+								value={btnHref}
+								onChange={(e) => setBtnHref(e.target.value)}
+								placeholder="https://example.com"
+								type="url"
+							/>
+						</div>
+
+						<div className="flex flex-col gap-1.5">
+							<Label>Target</Label>
+							<Select value={btnTarget} onValueChange={setBtnTarget}>
+								<SelectTrigger>
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectItem value="_self">Same window (_self)</SelectItem>
+									<SelectItem value="_blank">New tab (_blank)</SelectItem>
+								</SelectContent>
+							</Select>
+						</div>
+
+						<div className="flex justify-end gap-2 pt-2">
+							<Button
+								variant="outline"
+								onClick={() => setButtonDialogOpen(false)}
+							>
+								Cancel
+							</Button>
+							<Button onClick={insertButton} disabled={!btnHref}>
+								Insert Button
+							</Button>
+						</div>
+					</div>
+				</DialogContent>
+			</Dialog>
 		</>
 	);
 }

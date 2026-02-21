@@ -220,3 +220,53 @@
 	height: 0;
 	pointer-events: none;
 }
+
+/* -------------------------------------------------------
+   Custom Elements
+   These styles apply both inside the TipTap editor and
+   when the HTML is rendered on the external frontend.
+------------------------------------------------------- */
+
+/* Callout / Info Box */
+.callout {
+	background-color: #F5E4C7;
+	border-left: 4px solid #d4a96a;
+	border-radius: 0.375rem;
+	padding: 1rem 1.25rem;
+	margin: 1.5rem 0;
+}
+
+.dark .callout {
+	background-color: #3a2e1e;
+	border-left-color: #d4a96a;
+}
+
+/* Button / CTA */
+.btn {
+	display: inline-block;
+	padding: 0.5rem 1.25rem;
+	border-radius: 0.375rem;
+	font-size: 0.875rem;
+	font-weight: 600;
+	line-height: 1.5;
+	text-decoration: none;
+	cursor: pointer;
+	transition: background-color 0.15s ease;
+	background-color: transparent;
+	color: oklch(0.205 0 0);
+	border: 2px solid oklch(0.205 0 0);
+}
+
+.btn:hover {
+	background-color: oklch(0.97 0 0);
+}
+
+/* Override inherited anchor styles inside .tiptap-editor */
+.tiptap-editor a.btn {
+	text-decoration: none;
+	color: inherit;
+}
+
+.tiptap-editor a.btn:hover {
+	text-decoration: none;
+}

@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/select";
 import { Editor } from "@/components/editor/Editor";
 import { MediaUpload, type UploadedFileData } from "@/components/MediaUpload";
+import { MediaSelector } from "@/components/MediaSelector";
 import {
 	X,
 	Upload,
@@ -37,6 +38,7 @@ import {
 	Search,
 	ArrowLeft,
 	FileText,
+	Images,
 } from "lucide-react";
 
 interface PostFormProps {
@@ -54,7 +56,10 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 	const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 	const [lastSaved, setLastSaved] = useState<Date | null>(null);
 	const [showFeaturedImageUpload, setShowFeaturedImageUpload] = useState(false);
+	const [showFeaturedImageSelector, setShowFeaturedImageSelector] =
+		useState(false);
 	const [showOgImageUpload, setShowOgImageUpload] = useState(false);
+	const [showOgImageSelector, setShowOgImageSelector] = useState(false);
 	const [seoOpen, setSeoOpen] = useState(false);
 	const [generalOpen, setGeneralOpen] = useState(true);
 	const [tagsInput, setTagsInput] = useState(post?.tags?.join(", ") || "");
@@ -436,14 +441,26 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 														</div>
 													)}
 													{!field.value && !showFeaturedImageUpload && (
-														<Button
-															type="button"
-															variant="outline"
-															onClick={() => setShowFeaturedImageUpload(true)}
-														>
-															<Upload className="mr-2 h-4 w-4" />
-															Upload featured image
-														</Button>
+														<div className="flex gap-2">
+															<Button
+																type="button"
+																variant="outline"
+																onClick={() => setShowFeaturedImageUpload(true)}
+															>
+																<Upload className="mr-2 h-4 w-4" />
+																Upload image
+															</Button>
+															<Button
+																type="button"
+																variant="outline"
+																onClick={() =>
+																	setShowFeaturedImageSelector(true)
+																}
+															>
+																<Images className="mr-2 h-4 w-4" />
+																Select from library
+															</Button>
+														</div>
 													)}
 												</div>
 											</FormControl>
@@ -712,14 +729,24 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 														</div>
 													)}
 													{!field.value && !showOgImageUpload && (
-														<Button
-															type="button"
-															variant="outline"
-															onClick={() => setShowOgImageUpload(true)}
-														>
-															<Upload className="mr-2 h-4 w-4" />
-															Upload OG image
-														</Button>
+														<div className="flex gap-2">
+															<Button
+																type="button"
+																variant="outline"
+																onClick={() => setShowOgImageUpload(true)}
+															>
+																<Upload className="mr-2 h-4 w-4" />
+																Upload image
+															</Button>
+															<Button
+																type="button"
+																variant="outline"
+																onClick={() => setShowOgImageSelector(true)}
+															>
+																<Images className="mr-2 h-4 w-4" />
+																Select from library
+															</Button>
+														</div>
 													)}
 												</div>
 											</FormControl>
@@ -736,6 +763,28 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 					)}
 				</div>
 			</form>
+
+			{/* Media Selector for Featured Image */}
+			<MediaSelector
+				open={showFeaturedImageSelector}
+				onOpenChange={setShowFeaturedImageSelector}
+				filter="images"
+				onSelect={(file) => {
+					form.setValue("featuredImage", file.url, { shouldDirty: true });
+					setHasUnsavedChanges(true);
+				}}
+			/>
+
+			{/* Media Selector for OG Image */}
+			<MediaSelector
+				open={showOgImageSelector}
+				onOpenChange={setShowOgImageSelector}
+				filter="images"
+				onSelect={(file) => {
+					form.setValue("ogImage", file.url, { shouldDirty: true });
+					setHasUnsavedChanges(true);
+				}}
+			/>
 		</Form>
 	);
 }

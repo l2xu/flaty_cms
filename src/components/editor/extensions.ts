@@ -9,6 +9,8 @@ import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
 import CharacterCount from "@tiptap/extension-character-count";
 import Typography from "@tiptap/extension-typography";
+import { ButtonNode } from "./extensions/ButtonNode";
+import { CalloutNode } from "./extensions/CalloutNode";
 
 /**
  * Returns configured TipTap extensions array
@@ -73,5 +75,11 @@ export const getExtensions = (placeholder?: string) => {
 
 		// Typography improvements (smart quotes, ellipsis, etc.)
 		Typography,
+
+		// Custom: CTA Button node
+		ButtonNode,
+
+		// Custom: Callout / info box
+		CalloutNode,
 	];
 };
