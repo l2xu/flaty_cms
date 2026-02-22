@@ -162,8 +162,8 @@ ETag: "hash-of-content"
 
 ✅ **Zwei API Endpoints**
 
-- `GET /api/content` - Liste aller veröffentlichten Posts mit Pagination
-- `GET /api/content/[slug]` - Einzelner Post per Slug
+ `GET /api/content` - Liste aller veröffentlichten Posts mit Pagination
+- `GET /api/content/[slug]` - Einzelner Post per Slug-
 - Nur Posts mit `status: 'published'` werden zurückgegeben
 
 ✅ **Pagination Support**

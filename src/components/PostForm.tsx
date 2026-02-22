@@ -73,8 +73,8 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 		defaultValues: {
 			title: post?.title || "",
 			content: post?.content || "",
-			author: post?.author || "",
-			excerpt: post?.excerpt || "",
+			// author: post?.author || "",
+			// excerpt: post?.excerpt || "",
 			status: post?.status || "draft",
 			featuredImage: post?.featuredImage || "",
 			tags: post?.tags || [],
@@ -329,7 +329,7 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 								/>
 
 								{/* Author */}
-								<FormField
+								{/* <FormField
 									control={form.control}
 									name="author"
 									render={({ field }) => (
@@ -341,7 +341,7 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 											<FormMessage />
 										</FormItem>
 									)}
-								/>
+								/> */}
 
 								{/* Status */}
 								<FormField
@@ -474,7 +474,7 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 							</div>
 
 							{/* Excerpt */}
-							<FormField
+							{/* <FormField
 								control={form.control}
 								name="excerpt"
 								render={({ field }) => (
@@ -493,7 +493,7 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 										<FormMessage />
 									</FormItem>
 								)}
-							/>
+							/> */}
 						</div>
 					)}
 				</div>

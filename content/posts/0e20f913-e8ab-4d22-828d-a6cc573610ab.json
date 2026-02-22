@@ -1,0 +1,28 @@
+{
+  "id": "0e20f913-e8ab-4d22-828d-a6cc573610ab",
+  "title": "Hallo Welt",
+  "slug": "hallo-welt",
+  "content": "<p>Hallo Welt</p><p>Wie geht es dir?</p><h1>Das ist eine Überschrift</h1><p></p><p></p>",
+  "status": "published",
+  "publishedAt": "2026-02-22T18:45:39.280Z",
+  "createdAt": "2026-02-22T18:45:39.280Z",
+  "updatedAt": "2026-02-22T19:02:57.613Z",
+  "featuredImage": "/api/media/serve/1771487099992-watch-this_thumbnail-2.webp",
+  "tags": [
+    "kategorie 1",
+    "kategorie 2"
+  ],
+  "metadata": {
+    "slug": "hallo-welt"
+  },
+  "date": "2026-02-22",
+  "metaTitle": "Mein Meta Title",
+  "metaDescription": "Incididunt do sint amet velit commodo anim laboris non deserunt dolore ex dolor pariatur nisi.",
+  "keywords": [
+    "keyowrd1",
+    "keyword2"
+  ],
+  "ogTitle": "Ein OG Tittel",
+  "ogDescription": "Incididunt do sint amet velit commodo anim laboris non deserunt dolore ex dolor pariatur nisi.Incididunt do sint amet velit commodo anim laboris non deserunt dolore ex dolor pariatur nisi.",
+  "ogImage": "/api/media/serve/1771487086353-CleanShot-2026-02-18-at-22.34.08.webp"
+}
