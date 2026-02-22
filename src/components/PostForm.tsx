@@ -73,8 +73,8 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 		defaultValues: {
 			title: post?.title || "",
 			content: post?.content || "",
-			author: post?.author || "",
-			excerpt: post?.excerpt || "",
+			// author: post?.author || "",
+			// excerpt: post?.excerpt || "",
 			status: post?.status || "draft",
 			featuredImage: post?.featuredImage || "",
 			tags: post?.tags || [],
