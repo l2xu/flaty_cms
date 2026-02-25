@@ -92,8 +92,6 @@ export function PostList({ posts, viewMode }: PostListProps) {
 					<PostCard
 						key={post.id}
 						post={post}
-						onDelete={handleDelete}
-						onPublish={handlePublish}
 					/>
 				))}
 			</div>

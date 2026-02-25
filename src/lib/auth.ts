@@ -6,6 +6,8 @@ import Credentials from "next-auth/providers/credentials";
  * Single-user authentication with email/password
  */
 export const { handlers, auth, signIn, signOut } = NextAuth({
+	trustHost: true,
+	secret: process.env.AUTH_SECRET,
 	providers: [
 		Credentials({
 			credentials: {

@@ -12,7 +12,7 @@ export const postStatusSchema = z.enum(["draft", "published"]);
 export const createPostSchema = z.object({
 	title: z.string().min(1, "Title is required").max(200, "Title too long"),
 	content: z.string().min(1, "Content is required"),
-	author: z.string().min(1, "Author is required").optional(),
+	author: z.string().min(1, "Author is required"),
 	excerpt: z.string().max(500, "Excerpt too long").optional(),
 	status: postStatusSchema,
 	featuredImage: z.string().optional(),

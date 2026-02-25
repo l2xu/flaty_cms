@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
 	try {
 		// Get count of published posts to include in webhook
 		const publishedPosts = await getPublishedPosts();
-		const count = publishedPosts.length;
+		const count = publishedPosts.total;
 
 		// Trigger webhook with deployment event
 		await triggerWebhook(WebhookEvent.POST_PUBLISHED, {
