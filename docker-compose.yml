@@ -3,11 +3,16 @@ services:
     build: .
     ports:
       - "3000:3000"
-    env_file:
-      - .env.local
     volumes:
       - ./content:/app/content
     environment:
       - NODE_ENV=production
       - AUTH_TRUST_HOST=true
+      - AUTH_SECRET=${AUTH_SECRET}
+      - AUTH_URL=${AUTH_URL}
+      - ADMIN_USERNAME=${ADMIN_USERNAME}
+      - ADMIN_PASSWORD=${ADMIN_PASSWORD}
+      - WEBHOOK_URL=${WEBHOOK_URL}
+      - WEBHOOK_SECRET=${WEBHOOK_SECRET}
+      - CONTENT_API_KEY=${CONTENT_API_KEY}
     restart: unless-stopped
