@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
 			slug,
 			content: data.content,
 			excerpt: data.excerpt,
-			author: data.author,
+			author: data.author ?? "Katrin Fritsche",
 			status: data.status || "draft",
 			publishedAt: data.status === "published" ? now : undefined,
 			createdAt: now,
