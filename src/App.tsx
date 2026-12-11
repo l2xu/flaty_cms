@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes } from "react-router";
 import { Loader2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { DeployProvider } from "@/lib/deploy";
 import { Sidebar } from "@/components/Sidebar";
 import { LoginPage } from "@/pages/LoginPage";
 import { PostsPage } from "@/pages/PostsPage";
@@ -23,17 +24,19 @@ export function App() {
 	}
 
 	return (
-		<div className="flex h-screen">
-			<Sidebar />
-			<main className="flex-1 overflow-y-auto">
-				<Routes>
-					<Route path="/" element={<PostsPage />} />
-					<Route path="/posts/new" element={<PostEditPage />} />
-					<Route path="/posts/:id" element={<PostEditPage />} />
-					<Route path="/media" element={<MediaPage />} />
-					<Route path="*" element={<Navigate to="/" replace />} />
-				</Routes>
-			</main>
-		</div>
+		<DeployProvider>
+			<div className="flex h-screen">
+				<Sidebar />
+				<main className="flex-1 overflow-y-auto">
+					<Routes>
+						<Route path="/" element={<PostsPage />} />
+						<Route path="/posts/new" element={<PostEditPage />} />
+						<Route path="/posts/:id" element={<PostEditPage />} />
+						<Route path="/media" element={<MediaPage />} />
+						<Route path="*" element={<Navigate to="/" replace />} />
+					</Routes>
+				</main>
+			</div>
+		</DeployProvider>
 	);
 }

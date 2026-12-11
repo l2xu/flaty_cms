@@ -7,6 +7,8 @@ import { createPostSchema, type CreatePostInput } from "@/lib/validation";
 import { slugify } from "@/lib/utils";
 import { api, errorMessage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { liveHint, useDeploy, type AutoDeployResult } from "@/lib/deploy";
+import { statusLabel } from "@/lib/format";
 import type { Post } from "@/types/post";
 import {
 	Form,
@@ -20,13 +22,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
+import { Badge } from "@/components/ui/badge";
 import { Editor } from "@/components/editor/Editor";
 import { MediaUpload, type UploadedFileData } from "@/components/MediaUpload";
 import { MediaSelector } from "@/components/MediaSelector";
@@ -39,6 +35,9 @@ import {
 	ArrowLeft,
 	FileText,
 	Images,
+	Loader2,
+	Send,
+	Trash2,
 } from "lucide-react";
 
 interface PostFormProps {
@@ -48,14 +47,26 @@ interface PostFormProps {
 
 const AUTOSAVE_INTERVAL_MS = 30000;
 
+/** save: als Entwurf speichern · publish: veröffentlichen bzw. Änderungen übernehmen · unpublish: zurückziehen */
+type SaveMode = "save" | "publish" | "unpublish";
+
+interface PublishResponse {
+	post: Post;
+	deploy: AutoDeployResult | null;
+}
+
 export function PostForm({ post }: PostFormProps) {
 	const navigate = useNavigate();
 	const { user, labels, fields } = useAuth();
 	const showSeoSection = fields.seo || fields.og;
 	const seoSectionTitle =
 		fields.seo && fields.og ? "SEO & Social Media" : fields.seo ? "SEO" : "Social Media";
+	const { status: deployStatus, announce } = useDeploy();
 	const isEditMode = !!post;
+	/** Zuletzt gespeicherter Stand vom Server (für den Hinweis „noch nicht auf der Website“) */
+	const [savedPost, setSavedPost] = useState<Post | undefined>(post);
 	const [isSubmitting, setIsSubmitting] = useState(false);
+	const [submitMode, setSubmitMode] = useState<SaveMode | null>(null);
 	const [isAutoSaving, setIsAutoSaving] = useState(false);
 	const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 	const [lastSaved, setLastSaved] = useState<Date | null>(null);
@@ -91,7 +102,8 @@ export function PostForm({ post }: PostFormProps) {
 			ogTitle: post?.ogTitle || "",
 			ogDescription: post?.ogDescription || "",
 			ogImage: post?.ogImage || "",
-			metadata: post?.metadata || {},
+			// Ältere Dateien können metadata als [] enthalten – das Formular braucht ein Objekt
+			metadata: post?.metadata && !Array.isArray(post.metadata) ? post.metadata : {},
 		},
 	});
 
@@ -103,12 +115,12 @@ export function PostForm({ post }: PostFormProps) {
 		}
 	}, [watchTitle, form]);
 
-	// Track unsaved changes
+	// Ungespeicherte Änderungen erkennen: nur echte Eingaben (type "change"), nicht der
+	// automatisch erzeugte Slug. formState.isDirty taugt hier nicht – React Hook Form
+	// berechnet es nur, wenn es beim Rendern gelesen wird.
 	useEffect(() => {
-		const subscription = form.watch(() => {
-			if (form.formState.isDirty) {
-				setHasUnsavedChanges(true);
-			}
+		const subscription = form.watch((_value, { type }) => {
+			if (type === "change") setHasUnsavedChanges(true);
 		});
 		return () => subscription.unsubscribe();
 	}, [form]);
@@ -128,18 +140,24 @@ export function PostForm({ post }: PostFormProps) {
 	/** Übernimmt vom Server angepasste Werte (z. B. eindeutiger Slug) ins Formular. */
 	const applySaved = useCallback(
 		(values: CreatePostInput, saved: Post) => {
-			form.reset({ ...values, slug: saved.slug });
+			form.reset({ ...values, slug: saved.slug, status: saved.status });
+			setSavedPost(saved);
 			setHasUnsavedChanges(false);
 			setLastSaved(new Date());
 		},
 		[form],
 	);
 
-	// Auto-save (behält den Status bei – ein veröffentlichter Beitrag bleibt veröffentlicht)
+	const status = form.watch("status");
+	const isPublished = status === "published";
+	const hint = liveHint(isPublished, savedPost?.updatedAt, deployStatus);
+
+	// Auto-Save nur für Entwürfe: Änderungen an veröffentlichten Inhalten
+	// gehen erst mit „Änderungen veröffentlichen“ raus.
 	const autoSave = useCallback(async () => {
 		if (!isEditMode || !hasUnsavedChanges || isSubmitting) return;
 		const values = form.getValues();
-		if (!values.title?.trim()) return;
+		if (values.status === "published" || !values.title?.trim()) return;
 		setIsAutoSaving(true);
 		try {
 			const saved = await api<Post>("post-save", { query: { id: post.id }, body: values });
@@ -159,16 +177,37 @@ export function PostForm({ post }: PostFormProps) {
 		return () => clearInterval(interval);
 	}, [autoSave, isEditMode]);
 
-	// Save post (create or update)
-	const onSubmit = async (values: CreatePostInput) => {
+	const save = async (values: CreatePostInput, mode: SaveMode) => {
+		if (
+			mode === "unpublish" &&
+			!confirm(`„${values.title}“ von der Website nehmen? Der Inhalt bleibt als Entwurf erhalten.`)
+		) {
+			return;
+		}
+		const wasPublished = values.status === "published";
 		setIsSubmitting(true);
+		setSubmitMode(mode);
 		try {
-			const saved = await api<Post>("post-save", {
-				query: { id: post?.id },
-				body: values,
-			});
-			applySaved(values, saved);
-			toast.success(isEditMode ? `${labels.post} gespeichert` : `${labels.post} angelegt`);
+			let saved: Post;
+			if (mode === "save") {
+				saved = await api<Post>("post-save", { query: { id: post?.id }, body: values });
+				toast.success(isEditMode ? "Entwurf gespeichert" : "Entwurf angelegt");
+			} else {
+				const result = await api<PublishResponse>(mode === "publish" ? "post-publish" : "post-unpublish", {
+					query: { id: post?.id },
+					body: values,
+				});
+				saved = result.post;
+				announce(
+					mode === "unpublish"
+						? `${labels.post} zurückgezogen`
+						: wasPublished
+							? "Änderungen veröffentlicht"
+							: `${labels.post} veröffentlicht`,
+					result.deploy,
+				);
+			}
+			applySaved({ ...values, status: saved.status }, saved);
 			if (!isEditMode) {
 				navigate(`/posts/${saved.id}`, { replace: true });
 			}
@@ -176,8 +215,26 @@ export function PostForm({ post }: PostFormProps) {
 			toast.error(errorMessage(error, `${labels.post} konnte nicht gespeichert werden`));
 		} finally {
 			setIsSubmitting(false);
+			setSubmitMode(null);
 		}
 	};
+
+	const SEO_FIELDS = ["metaTitle", "metaDescription", "keywords", "ogTitle", "ogDescription", "ogImage"];
+
+	const submitAs = (mode: SaveMode) =>
+		form.handleSubmit(
+			(values) => save(values, mode),
+			// Ungültige Felder nie still verschlucken: Bereich aufklappen und sagen, was fehlt
+			(errors) => {
+				const names = Object.keys(errors);
+				if (names.some((name) => SEO_FIELDS.includes(name))) setSeoOpen(true);
+				if (names.some((name) => !SEO_FIELDS.includes(name))) setGeneralOpen(true);
+				const messages = names.map((name) => errors[name as keyof typeof errors]?.message).filter(Boolean);
+				toast.error("Bitte die markierten Felder prüfen", {
+					description: messages.length ? messages.join(" · ") : `Ungültige Angaben: ${names.join(", ")}`,
+				});
+			},
+		);
 
 	// Delete post
 	const handleDelete = async () => {
@@ -185,9 +242,12 @@ export function PostForm({ post }: PostFormProps) {
 		if (!confirm(`${labels.post} „${form.getValues("title")}“ wirklich löschen?`)) return;
 		setIsSubmitting(true);
 		try {
-			await api("post-delete", { query: { id: post.id }, post: true });
+			const result = await api<{ deploy: AutoDeployResult | null }>("post-delete", {
+				query: { id: post.id },
+				post: true,
+			});
 			setHasUnsavedChanges(false);
-			toast.success(`${labels.post} gelöscht`);
+			announce(`${labels.post} gelöscht`, result.deploy);
 			navigate("/");
 		} catch (error) {
 			toast.error(errorMessage(error, `${labels.post} konnte nicht gelöscht werden`));
@@ -203,7 +263,14 @@ export function PostForm({ post }: PostFormProps) {
 
 	return (
 		<Form {...form}>
-			<form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+			<form
+				onSubmit={(e) => {
+					e.preventDefault();
+					// Enter in einem Feld speichert Entwürfe; Veröffentlichtes nur per Button
+					if (!isPublished) submitAs("save")();
+				}}
+				className="space-y-8"
+			>
 				{/* ── Header ─────────────────────────────────────────── */}
 				<div className="flex items-center justify-between pb-6 border-b">
 					<div className="flex items-center gap-3">
@@ -220,33 +287,86 @@ export function PostForm({ post }: PostFormProps) {
 							<h1 className="text-3xl font-bold">
 								{isEditMode ? `${labels.post} bearbeiten` : labels.newPost}
 							</h1>
-							{isEditMode && (
-								<p className="text-sm text-muted-foreground mt-1">
-									{isAutoSaving && "Speichert…"}
-									{lastSaved && !isAutoSaving && (
-										<>Zuletzt gespeichert: {lastSaved.toLocaleTimeString("de-DE")}</>
-									)}
-									{hasUnsavedChanges && !isAutoSaving && !lastSaved && (
-										<>Ungespeicherte Änderungen</>
-									)}
-								</p>
-							)}
+							<div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+								<Badge variant={isPublished ? "default" : "secondary"}>{statusLabel(status)}</Badge>
+								{hint === "pending" && (
+									<span className="font-medium text-amber-700">Noch nicht auf der Website</span>
+								)}
+								{hint === "updating" && (
+									<span className="flex items-center gap-1">
+										<Loader2 className="h-3 w-3 animate-spin" />
+										Wird auf die Website gebracht …
+									</span>
+								)}
+								<span>
+									{isAutoSaving
+										? "Speichert…"
+										: hasUnsavedChanges
+											? isPublished
+												? "Ungespeicherte Änderungen – noch nicht veröffentlicht"
+												: "Ungespeicherte Änderungen"
+											: lastSaved
+												? `Gespeichert um ${lastSaved.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" })}`
+												: ""}
+								</span>
+							</div>
 						</div>
 					</div>
-					<div className="flex gap-2">
+					<div className="flex items-center gap-2">
 						{isEditMode && (
 							<Button
 								type="button"
-								variant="destructive"
+								variant="ghost"
+								size="icon"
 								disabled={isSubmitting}
 								onClick={handleDelete}
+								title="Löschen"
+								className="text-muted-foreground hover:text-destructive"
 							>
-								Löschen
+								<Trash2 className="h-4 w-4" />
 							</Button>
 						)}
-						<Button type="submit" disabled={isSubmitting}>
-							{isSubmitting ? "Speichert…" : "Speichern"}
-						</Button>
+						{isPublished ? (
+							<>
+								<Button
+									type="button"
+									variant="outline"
+									disabled={isSubmitting}
+									onClick={submitAs("unpublish")}
+									title="Von der Website nehmen, als Entwurf behalten"
+								>
+									{submitMode === "unpublish" ? "Wird zurückgezogen…" : "Zurückziehen"}
+								</Button>
+								<Button type="button" disabled={isSubmitting} onClick={submitAs("publish")}>
+									{submitMode === "publish" ? (
+										<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+									) : (
+										<Send className="mr-2 h-4 w-4" />
+									)}
+									{deployStatus?.autoDeploy ? "Änderungen veröffentlichen" : "Speichern"}
+								</Button>
+							</>
+						) : (
+							<>
+								<Button
+									type="button"
+									variant="outline"
+									disabled={isSubmitting}
+									onClick={submitAs("save")}
+									title="Speichern, ohne zu veröffentlichen"
+								>
+									{submitMode === "save" ? "Speichert…" : "Speichern"}
+								</Button>
+								<Button type="button" disabled={isSubmitting} onClick={submitAs("publish")}>
+									{submitMode === "publish" ? (
+										<Loader2 className="mr-2 h-4 w-4 animate-spin" />
+									) : (
+										<Send className="mr-2 h-4 w-4" />
+									)}
+									Veröffentlichen
+								</Button>
+							</>
+						)}
 					</div>
 				</div>
 
@@ -295,7 +415,7 @@ export function PostForm({ post }: PostFormProps) {
 									control={form.control}
 									name="slug"
 									render={({ field }) => (
-										<FormItem className="md:col-span-2">
+										<FormItem>
 											<FormLabel>Slug (URL)</FormLabel>
 											<FormControl>
 												<Input
@@ -312,7 +432,7 @@ export function PostForm({ post }: PostFormProps) {
 												/>
 											</FormControl>
 											<FormDescription>
-												{isEditMode && post?.status === "published"
+												{isEditMode && savedPost?.status === "published"
 													? "Achtung: Eine Änderung ändert die Adresse auf der Website – alte Links funktionieren dann nicht mehr."
 													: "Teil der Adresse auf der Website"}
 											</FormDescription>
@@ -335,32 +455,6 @@ export function PostForm({ post }: PostFormProps) {
 										</FormItem>
 									)}
 								/> */}
-
-								{/* Status */}
-								<FormField
-									control={form.control}
-									name="status"
-									render={({ field }) => (
-										<FormItem>
-											<FormLabel>Status</FormLabel>
-											<Select
-												onValueChange={field.onChange}
-												defaultValue={field.value}
-											>
-												<FormControl>
-													<SelectTrigger>
-														<SelectValue placeholder="Status wählen" />
-													</SelectTrigger>
-												</FormControl>
-												<SelectContent>
-													<SelectItem value="draft">Entwurf</SelectItem>
-													<SelectItem value="published">Veröffentlicht</SelectItem>
-												</SelectContent>
-											</Select>
-											<FormMessage />
-										</FormItem>
-									)}
-								/>
 
 								{/* Publication Date */}
 								{fields.date && <FormField

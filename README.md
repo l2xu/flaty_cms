@@ -4,15 +4,17 @@ Ein kleines Flat-File-CMS für Blogbeiträge, das auf **ganz normalem Shared Hos
 
 - Beiträge werden als JSON-Dateien gespeichert, Bilder als Dateien im Ordner `uploads/`.
 - Logins stehen in einer einzigen Datei: `config.php`.
-- Der Button **„Website aktualisieren“** ruft einen Webhook auf. Danach ist die Arbeit des CMS beendet.
+- **„Veröffentlichen“** (oder der Button „Website aktualisieren“) ruft einen Webhook auf. Danach ist die Arbeit des CMS beendet. Auf Wunsch meldet der Build zurück, ob die Website fertig ist.
 - Die Website holt sich die Inhalte beim Bauen über die **Content-API**.
 
 ```
-┌──────────────┐  „Website aktualisieren“   ┌─────────────────────┐
+┌──────────────┐      „Veröffentlichen“     ┌─────────────────────┐
 │  Flaty CMS   │ ─────── Webhook ─────────▶ │ Build-System        │
 │ (Webhoster,  │                            │ (GitHub Actions,    │
 │  Ordner /cms)│ ◀── GET api.php?action= ── │  Coolify, n8n, …)   │
-└──────────────┘       content              └──────────┬──────────┘
+│              │       content              │                     │
+│              │ ◀── „fertig“ (optional) ── │                     │
+└──────────────┘                            └──────────┬──────────┘
                                                        │ baut & lädt hoch
                                                        ▼
                                                 ┌─────────────┐
@@ -68,7 +70,8 @@ Alle Optionen sind in [`server/config.sample.php`](server/config.sample.php) kom
 | `branding` | Name, Logo, Farbe, Texte und Ansprechpartner, siehe [Aussehen anpassen](#aussehen-anpassen-white-labeling). |
 | `fields` | Felder im Formular ausblenden, z. B. SEO oder Tags. |
 | `users` | `'benutzername' => ['password' => '…', 'name' => 'Anzeigename']`. Das Passwort darf im Klartext stehen oder als Hash von `password_hash()`. Wird ein Passwort geändert, wird der Benutzer sofort überall abgemeldet. |
-| `webhook.url` | Wird beim Klick auf „Website aktualisieren“ aufgerufen. |
+| `webhook.url` | Wird beim Veröffentlichen und beim Klick auf „Website aktualisieren“ aufgerufen. |
+| `webhook.deploy_on_publish` | `false` = Veröffentlichen löst kein Website-Update aus, nur der Button in der Seitenleiste. |
 | `webhook.secret` | Optional. Signiert die Anfrage, Header `X-Flaty-Signature: sha256=<HMAC>`. |
 | `webhook.headers` / `webhook.body` | Optional, z. B. für GitHub oder Coolify (siehe unten). |
 | `content_api_key` | Schlüssel für die Content-API. Leer = API deaktiviert. |
@@ -125,7 +128,7 @@ Viele Redaktionen brauchen nicht alle Felder. Mit `fields` werden sie im Formula
 | `seo` | Meta-Titel, Meta-Description, Keywords |
 | `og` | Social-Media-Vorschau (Open Graph) |
 
-Titel, Inhalt und Status sind immer sichtbar. Ausgeblendete Felder behalten vorhandene Werte und werden weiter über die Content-API ausgeliefert.
+Titel und Inhalt sind immer sichtbar. Ausgeblendete Felder behalten vorhandene Werte und werden weiter über die Content-API ausgeliefert.
 
 ---
 
@@ -171,21 +174,50 @@ Bild-URLs sind absolut. Der Build kann sie direkt verlinken oder herunterladen u
 
 ### 2. Webhook
 
-Beim Klick auf „Website aktualisieren“ sendet das CMS (Standard-Payload):
+Das CMS ruft den Webhook auf, wenn jemand
+
+- einen Eintrag **veröffentlicht**, Änderungen an einem veröffentlichten Eintrag übernimmt („Änderungen veröffentlichen“), ihn **zurückzieht** oder einen veröffentlichten Eintrag **löscht** (abschaltbar mit `'deploy_on_publish' => false`),
+- oder in der Seitenleiste auf **„Website aktualisieren“** klickt.
+
+Entwürfe lösen nichts aus, sie betreffen die Website nicht. Zwischen zwei Aufrufen liegen mindestens 20 Sekunden; was in dieser Zeit veröffentlicht wird, holt die Oberfläche danach automatisch nach.
+
+Standard-Payload:
 
 ```http
 POST <webhook.url>
 Content-Type: application/json
 X-Flaty-Event: deploy
+X-Flaty-Deploy-Id: d1765450000000
 X-Flaty-Signature: sha256=<HMAC-SHA256 des Bodys mit webhook.secret>
 
 {"event":"deploy","source":"flaty-cms","site":"…","timestamp":"…","triggeredBy":"…",
- "publishedPosts":12,"contentUrl":"https://deine-domain.de/cms/api.php?action=content"}
+ "publishedPosts":12,"contentUrl":"https://deine-domain.de/cms/api.php?action=content",
+ "deployId":"d1765450000000",
+ "callbackUrl":"https://deine-domain.de/cms/api.php?action=deploy-callback&token=…&deploy=d1765450000000"}
 ```
 
-Antwortet der Empfänger nicht mit 2xx, zeigt das CMS einen Fehler an. Die Oberfläche zeigt außerdem, ob es Änderungen gibt, die noch nicht an die Website übergeben wurden.
+Antwortet der Empfänger nicht mit 2xx, zeigt das CMS einen Fehler an. In einem eigenen `webhook.body` lassen sich die Werte als Platzhalter einsetzen: `{{callbackUrl}}`, `{{contentUrl}}`, `{{deployId}}`, `{{site}}`, `{{triggeredBy}}`, `{{timestamp}}`, `{{publishedPosts}}`.
 
-**Beispiel GitHub Actions** (`repository_dispatch`):
+### 3. Rückmeldung vom Build (optional)
+
+Meldet der Build an die `callbackUrl` zurück, wie es läuft, zeigt das CMS statt „ausgelöst“ den echten Stand: „Website wird aktualisiert …“, „Online seit 18:52“ oder „Aktualisierung fehlgeschlagen“ mit Fehlermeldung und Link zum Log. Im Formular steht dann außerdem, ob ein Eintrag schon auf der Website ist. Das schaltet sich mit der ersten Rückmeldung von selbst ein, es gibt nichts zu konfigurieren.
+
+```bash
+curl -X POST "$CALLBACK_URL" -H "Content-Type: application/json" \
+  -d '{"status":"success","message":"Build in 42 s","url":"https://…/logs/123"}'
+```
+
+| Feld | Werte |
+|---|---|
+| `status` (auch `state`, `conclusion`) | `building`, `success` oder `failed`. Gängige Schreibweisen anderer Dienste gehen auch, z. B. `failure`, `cancelled`, `ready`, `error`. |
+| `message` | optional, z. B. die Fehlermeldung |
+| `url` | optional, Link zum Build-Log |
+
+Parameter gehen als JSON, Formular (`-d status=success`) oder in der URL. Rückmeldungen zu einem älteren Build werden ignoriert, wenn inzwischen ein neuerer ausgelöst wurde. Kommt 30 Minuten lang nichts, zeigt das CMS „Keine Rückmeldung“.
+
+Für Dienste, bei denen man die Adresse fest eintragen muss (z. B. Benachrichtigungen in Netlify oder Coolify), in `config.php` einen eigenen `webhook.callback_token` setzen und `https://deine-domain.de/cms/api.php?action=deploy-callback&token=<callback_token>` verwenden.
+
+### Beispiel GitHub Actions
 
 ```php
 'webhook' => [
@@ -194,7 +226,10 @@ Antwortet der Empfänger nicht mit 2xx, zeigt das CMS einen Fehler an. Die Oberf
         'Authorization' => 'Bearer <GitHub-Token mit Contents: write>',
         'Accept'        => 'application/vnd.github+json',
     ],
-    'body'    => ['event_type' => 'cms-deploy'],
+    'body'    => [
+        'event_type'     => 'cms-deploy',
+        'client_payload' => ['callback_url' => '{{callbackUrl}}'],
+    ],
 ],
 ```
 
@@ -207,18 +242,27 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      CALLBACK_URL: ${{ github.event.client_payload.callback_url }}
     steps:
+      - if: env.CALLBACK_URL != ''
+        run: curl -fsS -X POST "$CALLBACK_URL" -d status=building
       - uses: actions/checkout@v4
       - run: |
           curl -fsS -H "Authorization: Bearer ${{ secrets.CMS_API_KEY }}" \
             "https://deine-domain.de/cms/api.php?action=content" > content.json
       - run: npm ci && npm run build   # Build liest content.json
       # … danach per FTP/SFTP/rsync hochladen
+      - if: always() && env.CALLBACK_URL != ''
+        run: |
+          curl -fsS -X POST "$CALLBACK_URL" \
+            -d status=${{ job.status }} \
+            -d url=${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 ```
 
-**Coolify / Netlify / Vercel:** Deploy-Hook-URL als `webhook.url` eintragen, bei Coolify zusätzlich `'headers' => ['Authorization' => 'Bearer <token>']`.
+**Coolify / Netlify / Vercel:** Deploy-Hook-URL als `webhook.url` eintragen, bei Coolify zusätzlich `'headers' => ['Authorization' => 'Bearer <token>']`. Für die Rückmeldung siehe `callback_token` oben.
 
-**n8n:** Webhook-Node als Empfänger. Die Signatur lässt sich mit `webhook.secret` prüfen.
+**n8n:** Webhook-Node als Empfänger, die Signatur lässt sich mit `webhook.secret` prüfen. Am Ende des Workflows mit einem HTTP-Request-Node an `{{ $json.body.callbackUrl }}` zurückmelden.
 
 ---
 

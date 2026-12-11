@@ -19,6 +19,8 @@ export const getExtensions = (placeholder?: string) => {
 	return [
 		// StarterKit includes: Bold, Italic, Strike, Code, Paragraph, Heading, BulletList, OrderedList, etc.
 		StarterKit.configure({
+			// StarterKit 3 bringt Link schon mit – wir konfigurieren Link unten selbst
+			link: false,
 			heading: {
 				levels: [1, 2, 3, 4, 5, 6],
 			},

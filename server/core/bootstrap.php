@@ -63,6 +63,11 @@ function config(?string $key = null)
 				500
 			);
 		}
+		// Änderungen an config.php sofort übernehmen, auch wenn OPcache die Datei
+		// zwischenspeichert (prüft nur das Änderungsdatum, kostet praktisch nichts)
+		if (function_exists('opcache_invalidate')) {
+			@opcache_invalidate($file);
+		}
 		$loaded = require $file;
 		if (!is_array($loaded)) {
 			throw new HttpError('config.php muss ein Array zurückgeben (return [...];).', 500);
@@ -90,6 +95,8 @@ function config(?string $key = null)
 			'headers' => [],
 			'body' => null,
 			'timeout' => 15,
+			'deploy_on_publish' => true,
+			'callback_token' => '',
 		], is_array($config['webhook']) ? $config['webhook'] : []);
 	}
 
@@ -288,7 +295,7 @@ function update_state(array $changes): void
 	write_json_file(state_file(), array_replace(read_state(), $changes));
 }
 
-/** Merkt sich, dass sich Inhalte geändert haben. */
+/** Merkt sich, dass sich veröffentlichte Inhalte geändert haben (Hinweis „noch nicht auf der Website“). */
 function mark_content_changed(): void
 {
 	update_state(['lastChangeAt' => now_iso()]);

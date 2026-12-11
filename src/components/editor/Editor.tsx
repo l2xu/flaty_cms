@@ -5,7 +5,7 @@
 
 
 import { useEditor, EditorContent } from "@tiptap/react";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { getExtensions } from "./extensions";
 import { EditorToolbar } from "./EditorToolbar";
 import { getEditorStats, formatReadingTime } from "@/lib/editor-utils";
@@ -30,6 +30,10 @@ export function Editor({
 	showStats = true,
 	editable = true,
 }: EditorProps) {
+	// Zuletzt bekannter Inhalt: Updates ohne echte Änderung (z. B. Normalisierungen
+	// durch Erweiterungen beim Laden) lösen kein onChange aus.
+	const lastHtml = useRef(content || "");
+
 	const editor = useEditor({
 		extensions: getExtensions(placeholder),
 		content: content || "",
@@ -42,6 +46,8 @@ export function Editor({
 		},
 		onUpdate: ({ editor }) => {
 			const html = editor.getHTML();
+			if (html === lastHtml.current) return;
+			lastHtml.current = html;
 			onChange?.(html);
 		},
 	});
@@ -49,10 +55,12 @@ export function Editor({
 	// Update content when prop changes
 	useEffect(() => {
 		if (editor && content !== undefined) {
-			const currentContent = editor.getHTML();
-			if (currentContent !== content) {
-				editor.commands.setContent(content);
+			if (editor.getHTML() !== content) {
+				// Von außen gesetzter Inhalt ist keine Bearbeitung → kein onChange auslösen
+				editor.commands.setContent(content, { emitUpdate: false });
 			}
+			// Ausgangsstand in TipTaps normalisierter Form merken
+			lastHtml.current = editor.getHTML();
 		}
 	}, [content, editor]);
 

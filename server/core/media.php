@@ -163,7 +163,6 @@ function upload_media(): array
 			if (@file_put_contents(uploads_dir() . '/' . $filename, $webp, LOCK_EX) === false) {
 				throw new HttpError('Datei konnte nicht gespeichert werden. Bitte Schreibrechte für uploads/ prüfen.', 500);
 			}
-			mark_content_changed();
 			return media_info($filename);
 		}
 	}
@@ -173,7 +172,6 @@ function upload_media(): array
 		throw new HttpError('Datei konnte nicht gespeichert werden. Bitte Schreibrechte für uploads/ prüfen.', 500);
 	}
 	@chmod(uploads_dir() . '/' . $filename, 0644);
-	mark_content_changed();
 	return media_info($filename);
 }
 
@@ -339,8 +337,10 @@ function rename_media(string $filename, string $newName): array
 		throw new HttpError('Datei konnte nicht umbenannt werden.', 500);
 	}
 
-	replace_file_references($filename, $final);
-	mark_content_changed();
+	// Neue Dateien sind noch nirgends verwendet; erst geänderte Verweise betreffen die Website
+	if (replace_file_references($filename, $final)) {
+		mark_content_changed();
+	}
 	return media_info($final);
 }
 
@@ -353,6 +353,7 @@ function delete_media(string $filename): void
 	if (!@unlink($path)) {
 		throw new HttpError('Datei konnte nicht gelöscht werden.', 500);
 	}
-	remove_file_references($filename);
-	mark_content_changed();
+	if (remove_file_references($filename)) {
+		mark_content_changed();
+	}
 }

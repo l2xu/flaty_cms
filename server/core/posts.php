@@ -36,6 +36,21 @@ function normalize_post(array $post): array
 			$post[$field] = str_replace('/api/media/serve/', 'uploads/', $post[$field]);
 		}
 	}
+	return drop_empty_metadata($post);
+}
+
+/**
+ * PHP liest ein leeres JSON-Objekt ({}) als leeres Array und würde es als [] zurückschreiben.
+ * Die Oberfläche erwartet für metadata aber ein Objekt – leere Werte deshalb weglassen.
+ */
+function drop_empty_metadata(array $post): array
+{
+	$meta = $post['metadata'] ?? null;
+	// Liste statt Objekt (array_is_list gibt es erst ab PHP 8.1)
+	$isList = is_array($meta) && array_keys($meta) === range(0, count($meta) - 1);
+	if (array_key_exists('metadata', $post) && (!is_array($meta) || $meta === [] || $isList)) {
+		unset($post['metadata']);
+	}
 	return $post;
 }
 
@@ -71,16 +86,25 @@ function require_post(string $id): array
 
 function store_post(array $post): void
 {
-	write_json_file(post_file($post['id']), $post);
+	write_json_file(post_file($post['id']), drop_empty_metadata($post));
 }
 
-function delete_post(string $id): void
+/** Löscht einen Beitrag und gibt ihn zurück (z. B. um zu prüfen, ob er online war). */
+function delete_post(string $id): array
 {
-	$file = post_file($id);
-	if (!is_file($file) || !@unlink($file)) {
+	$post = require_post($id);
+	if (!@unlink(post_file($id))) {
 		throw new HttpError('Beitrag konnte nicht gelöscht werden.', 500);
 	}
-	mark_content_changed();
+	if (is_published($post)) {
+		mark_content_changed();
+	}
+	return $post;
+}
+
+function is_published(?array $post): bool
+{
+	return is_array($post) && ($post['status'] ?? '') === 'published';
 }
 
 /** Slug, der von keinem anderen Beitrag verwendet wird. */
@@ -213,7 +237,9 @@ function create_post(array $input, array $user): array
 	}
 
 	store_post($post);
-	mark_content_changed();
+	if (is_published($post)) {
+		mark_content_changed();
+	}
 	return $post;
 }
 
@@ -249,7 +275,10 @@ function update_post(string $id, array $input): array
 	}
 
 	store_post($post);
-	mark_content_changed();
+	// Entwürfe betreffen die Website nicht – nur veröffentlichte (oder gerade zurückgezogene) Beiträge
+	if (is_published($existing) || is_published($post)) {
+		mark_content_changed();
+	}
 	return $post;
 }
 
@@ -282,9 +311,13 @@ function posts_using_file(string $filename): array
 	return $result;
 }
 
-/** Ersetzt Verweise nach dem Umbenennen einer Datei. */
-function replace_file_references(string $old, string $new): void
+/**
+ * Ersetzt Verweise nach dem Umbenennen einer Datei.
+ * @return bool true, wenn ein veröffentlichter Beitrag betroffen war
+ */
+function replace_file_references(string $old, string $new): bool
 {
+	$touchedPublished = false;
 	foreach (all_posts() as $post) {
 		if (!post_uses_file($post, $old)) {
 			continue;
@@ -296,12 +329,18 @@ function replace_file_references(string $old, string $new): void
 		}
 		$post['updatedAt'] = now_iso();
 		store_post($post);
+		$touchedPublished = $touchedPublished || is_published($post);
 	}
+	return $touchedPublished;
 }
 
-/** Entfernt Bilder und Titelbilder, die auf eine gelöschte Datei zeigen. */
-function remove_file_references(string $filename): void
+/**
+ * Entfernt Bilder und Titelbilder, die auf eine gelöschte Datei zeigen.
+ * @return bool true, wenn ein veröffentlichter Beitrag betroffen war
+ */
+function remove_file_references(string $filename): bool
 {
+	$touchedPublished = false;
 	$quoted = preg_quote('uploads/' . $filename, '/');
 	foreach (all_posts() as $post) {
 		if (!post_uses_file($post, $filename)) {
@@ -317,5 +356,7 @@ function remove_file_references(string $filename): void
 		}
 		$post['updatedAt'] = now_iso();
 		store_post($post);
+		$touchedPublished = $touchedPublished || is_published($post);
 	}
+	return $touchedPublished;
 }

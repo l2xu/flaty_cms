@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import { formatDate, statusLabel } from "@/lib/format";
 import { useAuth } from "@/lib/auth";
+import { useDeploy, type AutoDeployResult } from "@/lib/deploy";
 
 interface PostListProps {
 	posts: Post[];
@@ -26,6 +27,7 @@ interface PostListProps {
 
 export function PostList({ posts, viewMode, onChanged }: PostListProps) {
 	const { labels } = useAuth();
+	const { announce } = useDeploy();
 
 	const handleDelete = async (id: string) => {
 		const title = posts.find((p) => p.id === id)?.title ?? "";
@@ -33,8 +35,8 @@ export function PostList({ posts, viewMode, onChanged }: PostListProps) {
 			return;
 		}
 		try {
-			await api("post-delete", { query: { id }, post: true });
-			toast.success(`${labels.post} gelöscht`);
+			const result = await api<{ deploy: AutoDeployResult | null }>("post-delete", { query: { id }, post: true });
+			announce(`${labels.post} gelöscht`, result.deploy);
 			onChanged();
 		} catch (error) {
 			toast.error(errorMessage(error, `${labels.post} konnte nicht gelöscht werden`));
@@ -43,8 +45,8 @@ export function PostList({ posts, viewMode, onChanged }: PostListProps) {
 
 	const handlePublish = async (id: string) => {
 		try {
-			await api("post-save", { query: { id }, body: { status: "published" } });
-			toast.success(`${labels.post} veröffentlicht`);
+			const result = await api<{ deploy: AutoDeployResult | null }>("post-publish", { query: { id }, post: true });
+			announce(`${labels.post} veröffentlicht`, result.deploy);
 			onChanged();
 		} catch (error) {
 			toast.error(errorMessage(error, `${labels.post} konnte nicht veröffentlicht werden`));

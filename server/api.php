@@ -48,6 +48,11 @@ switch ($action) {
 		json_ok(login(trim((string) ($body['username'] ?? '')), (string) ($body['password'] ?? '')));
 		break;
 
+	case 'deploy-callback':
+		// Rückmeldung vom Build (eigenes Token, keine Anmeldung)
+		json_ok(handle_deploy_callback());
+		break;
+
 	case 'logout':
 		require_method('POST');
 		logout();
@@ -72,13 +77,33 @@ switch ($action) {
 		json_ok($id === '' ? create_post(request_json(), $user) : update_post($id, request_json()), $id === '' ? 201 : 200);
 		break;
 
+	// Veröffentlichen bzw. Änderungen an einem veröffentlichten Beitrag übernehmen.
+	// Löst (falls eingerichtet) gleich das Website-Update aus.
+	case 'post-publish':
+		require_method('POST');
+		$user = require_user();
+		$id = query('id');
+		$input = array_merge(request_json(), ['status' => 'published']);
+		$post = $id === '' ? create_post($input, $user) : update_post($id, $input);
+		json_ok(['post' => $post, 'deploy' => auto_deploy($user)], $id === '' ? 201 : 200);
+		break;
+
+	// Zurück auf Entwurf: verschwindet mit dem nächsten Website-Update von der Website
+	case 'post-unpublish':
+		require_method('POST');
+		$user = require_user();
+		$id = query('id');
+		$wasPublished = is_published(require_post($id));
+		$post = update_post($id, array_merge(request_json(), ['status' => 'draft']));
+		json_ok(['post' => $post, 'deploy' => $wasPublished ? auto_deploy($user) : null]);
+		break;
+
 	case 'post-delete':
 		require_method('POST');
-		require_user();
+		$user = require_user();
 		$id = query('id');
-		require_post($id);
-		delete_post($id);
-		json_ok(['id' => $id, 'deleted' => true]);
+		$deleted = delete_post($id);
+		json_ok(['id' => $id, 'deleted' => true, 'deploy' => is_published($deleted) ? auto_deploy($user) : null]);
 		break;
 
 	// ── Medien ──────────────────────────────────────────────────────────────

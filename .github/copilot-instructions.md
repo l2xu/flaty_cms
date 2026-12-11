@@ -12,7 +12,7 @@
   - Bezeichnungen für Beiträge nie fest schreiben, sondern `labels.post` / `labels.posts` / `labels.newPost` verwenden und Sätze so formulieren, dass sie für jedes Genus passen („Meldung gelöscht“, nicht „Diesen Beitrag löschen?“).
 - **Backend** (`server/`): reines PHP ohne Framework und ohne Composer.
   - `api.php` ist der einzige Einstiegspunkt (Router per `action`).
-  - `core/*.php`: `bootstrap` (Config, Fehler, Hilfsfunktionen), `branding` (White-Labeling, Felder), `auth`, `posts`, `media`, `deploy` (Webhook), `content` (öffentliche Content-API).
+  - `core/*.php`: `bootstrap` (Config, Fehler, Hilfsfunktionen), `branding` (White-Labeling, Felder), `auth`, `posts`, `media`, `deploy` (Webhook, automatisches Website-Update, Rückmeldung vom Build), `content` (öffentliche Content-API).
   - Konfiguration in `config.php` (Vorlage `config.sample.php`), Daten in `data/`, Medien in `uploads/`.
   - Antworten immer `{ success, data, error: { message, details } }`. Fehler als `throw new HttpError('Text', status)`.
 - **Build**: `npm run build` → `dist/` = fertiger Upload-Ordner (Vite-Build + Kopie von `server/` ohne config/Inhalte).
@@ -23,6 +23,7 @@
 - Jede PHP-Datei in `core/` beginnt mit `defined('FLATY') || exit;`.
 - Dateien atomar schreiben (`write_json_file`). Dateinamen und IDs vom Client immer validieren (`post_file`, `media_path`).
 - Medien werden in Beiträgen relativ als `uploads/<datei>` gespeichert. Erst die Content-API macht daraus absolute URLs.
-- Nach Änderungen an Beiträgen/Medien `mark_content_changed()` aufrufen (für den Hinweis „Änderungen noch nicht auf der Website“).
 - Texte in der Oberfläche auf Deutsch.
-- Das CMS baut die Website nicht selbst. Es löst nur den Webhook aus.
+- Das CMS baut die Website nicht selbst. Es löst nur den Webhook aus und nimmt optional eine Rückmeldung an (`deploy-callback`).
+- Website-Status im Frontend über `useDeploy()` aus `src/lib/deploy.tsx`. Aktionen, die veröffentlichte Inhalte ändern, geben `{ deploy }` zurück; Ergebnis mit `announce()` melden.
+- `mark_content_changed()` (Hinweis „Änderungen noch nicht auf der Website“) nur aufrufen, wenn sich veröffentlichte Inhalte ändern. Entwürfe und neue Uploads betreffen die Website nicht.

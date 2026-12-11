@@ -1,70 +1,84 @@
-import { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, CheckCircle2, Clock, ExternalLink, Loader2, Rocket } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, CheckCircle2, Loader2, Rocket } from "lucide-react";
-import { toast } from "sonner";
-import { api, CONTENT_CHANGED_EVENT, errorMessage } from "@/lib/api";
+import { useDeploy, type DeployStatus } from "@/lib/deploy";
+import { formatWhen } from "@/lib/format";
 
-interface DeployStatus {
-	configured: boolean;
-	pendingChanges: boolean;
-	lastChangeAt: string | null;
-	last: {
-		at: string;
-		by: string;
-		ok: boolean;
-		status: number;
-		error: string | null;
-	} | null;
-}
+/** Eine Zeile zum letzten Website-Update, je nach Rückmeldung vom Build */
+function LastDeploy({ status }: { status: DeployStatus }) {
+	const { last, state } = status;
+	if (!last) return null;
+	const build = last.build;
 
-function formatDateTime(iso: string) {
-	return new Date(iso).toLocaleString("de-DE", {
-		day: "2-digit",
-		month: "2-digit",
-		hour: "2-digit",
-		minute: "2-digit",
-	});
+	switch (state) {
+		case "building":
+			return (
+				<p className="flex items-center gap-1.5">
+					<Loader2 className="h-3 w-3 shrink-0 animate-spin" />
+					<span className="truncate">Website wird aktualisiert …</span>
+				</p>
+			);
+		case "success":
+			return (
+				<p className="flex items-center gap-1.5">
+					<CheckCircle2 className="h-3 w-3 shrink-0 text-green-600" />
+					<span className="truncate">Online seit {formatWhen(build?.at ?? last.at)}</span>
+				</p>
+			);
+		case "failed":
+			return (
+				<div className="space-y-0.5 text-destructive">
+					<p className="flex items-center gap-1.5 font-medium">
+						<AlertTriangle className="h-3 w-3 shrink-0" />
+						<span className="truncate">Aktualisierung fehlgeschlagen</span>
+					</p>
+					{build?.message && (
+						<p className="line-clamp-2 pl-4.5" title={build.message}>
+							{build.message}
+						</p>
+					)}
+					{build?.url && (
+						<a
+							href={build.url}
+							target="_blank"
+							rel="noopener noreferrer"
+							className="flex items-center gap-1 pl-4.5 underline hover:no-underline"
+						>
+							Details <ExternalLink className="h-3 w-3" />
+						</a>
+					)}
+				</div>
+			);
+		case "unknown":
+			return (
+				<p className="flex items-center gap-1.5" title="Der Build hat sich nicht zurückgemeldet.">
+					<Clock className="h-3 w-3 shrink-0" />
+					<span className="truncate">Keine Rückmeldung (ausgelöst {formatWhen(last.at)})</span>
+				</p>
+			);
+		case "error":
+			return (
+				<p className="flex items-center gap-1.5 text-destructive" title={last.error ?? undefined}>
+					<AlertTriangle className="h-3 w-3 shrink-0" />
+					<span className="truncate">Webhook fehlgeschlagen ({formatWhen(last.at)})</span>
+				</p>
+			);
+		default:
+			return (
+				<p className="flex items-center gap-1.5">
+					<CheckCircle2 className="h-3 w-3 shrink-0 text-green-600" />
+					<span className="truncate">Zuletzt ausgelöst: {formatWhen(last.at)}</span>
+				</p>
+			);
+	}
 }
 
 /**
  * „Website aktualisieren“: löst den Webhook aus config.php aus.
- * Zeigt an, ob es Änderungen gibt, die noch nicht an die Website übergeben wurden.
+ * Zeigt an, ob Änderungen noch nicht auf der Website sind und – falls der Build
+ * sich zurückmeldet – ob er läuft, fertig oder fehlgeschlagen ist.
  */
 export function DeployButton() {
-	const [status, setStatus] = useState<DeployStatus | null>(null);
-	const [isDeploying, setIsDeploying] = useState(false);
-
-	const loadStatus = useCallback(async () => {
-		try {
-			setStatus(await api<DeployStatus>("deploy-status"));
-		} catch {
-			// Status ist nur eine Zusatzinfo
-		}
-	}, []);
-
-	useEffect(() => {
-		loadStatus();
-		window.addEventListener(CONTENT_CHANGED_EVENT, loadStatus);
-		window.addEventListener("focus", loadStatus);
-		return () => {
-			window.removeEventListener(CONTENT_CHANGED_EVENT, loadStatus);
-			window.removeEventListener("focus", loadStatus);
-		};
-	}, [loadStatus]);
-
-	const handleDeploy = async () => {
-		setIsDeploying(true);
-		try {
-			setStatus(await api<DeployStatus>("deploy", { post: true }));
-			toast.success("Website-Aktualisierung gestartet");
-		} catch (error) {
-			toast.error(errorMessage(error, "Aktualisierung konnte nicht gestartet werden"));
-			loadStatus();
-		} finally {
-			setIsDeploying(false);
-		}
-	};
-
+	const { status, deploying, deployNow } = useDeploy();
 	const notConfigured = status !== null && !status.configured;
 
 	return (
@@ -73,16 +87,12 @@ export function DeployButton() {
 				className="w-full"
 				variant={status?.pendingChanges ? "default" : "outline"}
 				size="sm"
-				onClick={handleDeploy}
-				disabled={isDeploying || notConfigured}
+				onClick={deployNow}
+				disabled={deploying || notConfigured}
 				title={notConfigured ? "Kein Webhook in config.php eingetragen" : undefined}
 			>
-				{isDeploying ? (
-					<Loader2 className="h-4 w-4 mr-2 animate-spin" />
-				) : (
-					<Rocket className="h-4 w-4 mr-2" />
-				)}
-				{isDeploying ? "Wird gestartet…" : "Website aktualisieren"}
+				{deploying ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Rocket className="h-4 w-4 mr-2" />}
+				{deploying ? "Wird gestartet…" : "Website aktualisieren"}
 			</Button>
 
 			<div className="px-1 text-xs text-muted-foreground space-y-1">
@@ -90,18 +100,7 @@ export function DeployButton() {
 				{status?.pendingChanges && (
 					<p className="font-medium text-amber-700">Änderungen noch nicht auf der Website</p>
 				)}
-				{status?.last && (
-					<p className="flex items-center gap-1">
-						{status.last.ok ? (
-							<CheckCircle2 className="h-3 w-3 text-green-600 shrink-0" />
-						) : (
-							<AlertTriangle className="h-3 w-3 text-destructive shrink-0" />
-						)}
-						<span className="truncate" title={status.last.error ?? undefined}>
-							{status.last.ok ? "Zuletzt" : "Fehler"} {formatDateTime(status.last.at)}
-						</span>
-					</p>
-				)}
+				{status && <LastDeploy status={status} />}
 			</div>
 		</div>
 	);

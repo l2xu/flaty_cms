@@ -55,7 +55,7 @@ return [
 	],
 
 	// ── Felder im Bearbeitungsformular ───────────────────────────────────────
-	// false blendet ein Feld aus. Titel, Inhalt und Status sind immer sichtbar.
+	// false blendet ein Feld aus. Titel und Inhalt sind immer sichtbar.
 	// Ausgeblendete Felder behalten vorhandene Werte und bleiben in der Content-API.
 	'fields' => [
 		'slug' => true,            // Adresse (wird sonst automatisch aus dem Titel erzeugt)
@@ -102,10 +102,25 @@ return [
 		// 'headers' => ['Authorization' => 'Bearer DEIN_TOKEN'],
 		'headers' => [],
 
-		// Optional: eigener JSON-Body statt des Standard-Payloads.
+		// Optional: eigener JSON-Body statt des Standard-Payloads. Platzhalter werden
+		// ersetzt: {{callbackUrl}}, {{contentUrl}}, {{deployId}}, {{site}},
+		// {{triggeredBy}}, {{timestamp}}, {{publishedPosts}}.
 		// Beispiel GitHub „repository_dispatch“:
-		// 'body' => ['event_type' => 'cms-deploy'],
+		// 'body' => [
+		// 	'event_type' => 'cms-deploy',
+		// 	'client_payload' => ['callback_url' => '{{callbackUrl}}'],
+		// ],
 		'body' => null,
+
+		// Beim Veröffentlichen, Zurückziehen und Löschen veröffentlichter Inhalte
+		// die Website gleich mit aktualisieren. false = nur über „Website aktualisieren“.
+		'deploy_on_publish' => true,
+
+		// Optional: fester Schlüssel für die Rückmelde-Adresse des Builds
+		// (api.php?action=deploy-callback&token=…). Nur nötig, wenn du die Adresse
+		// fest in einem anderen Dienst eintragen willst – sonst wird er automatisch
+		// erzeugt und im Payload als callbackUrl mitgeschickt.
+		'callback_token' => '',
 	],
 
 	// ── Content-API für den Website-Build ───────────────────────────────────
