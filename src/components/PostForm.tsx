@@ -1,12 +1,12 @@
-"use client";
-
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
-import { useEffect, useState, useCallback } from "react";
+import { useNavigate } from "react-router";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { toast } from "sonner";
 import { createPostSchema, type CreatePostInput } from "@/lib/validation";
 import { slugify } from "@/lib/utils";
+import { api, errorMessage } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
 import type { Post } from "@/types/post";
 import {
 	Form,
@@ -44,12 +44,13 @@ import {
 interface PostFormProps {
 	/** Existing post for edit mode, undefined for create mode */
 	post?: Post;
-	/** Callback after successful save */
-	onSuccess?: (post: Post) => void;
 }
 
-export function PostForm({ post, onSuccess }: PostFormProps) {
-	const router = useRouter();
+const AUTOSAVE_INTERVAL_MS = 30000;
+
+export function PostForm({ post }: PostFormProps) {
+	const navigate = useNavigate();
+	const { user } = useAuth();
 	const isEditMode = !!post;
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [isAutoSaving, setIsAutoSaving] = useState(false);
@@ -66,15 +67,17 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 	const [keywordsInput, setKeywordsInput] = useState(
 		post?.keywords?.join(", ") || "",
 	);
+	// Slug folgt dem Titel, bis er von Hand geändert wurde (nur bei neuen Beiträgen)
+	const slugTouched = useRef(isEditMode);
 
 	// Initialize form with default values
 	const form = useForm<CreatePostInput>({
 		resolver: zodResolver(createPostSchema),
 		defaultValues: {
 			title: post?.title || "",
+			slug: post?.slug || "",
 			content: post?.content || "",
-			author: post?.author || "Katrin Fritsche",
-			// excerpt: post?.excerpt || "",
+			author: post?.author || user?.name || "",
 			status: post?.status || "draft",
 			featuredImage: post?.featuredImage || "",
 			tags: post?.tags || [],
@@ -92,11 +95,10 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 	// Auto-generate slug from title
 	const watchTitle = form.watch("title");
 	useEffect(() => {
-		if (watchTitle && !isEditMode) {
-			const slug = slugify(watchTitle);
-			form.setValue("metadata.slug", slug, { shouldDirty: false });
+		if (!slugTouched.current) {
+			form.setValue("slug", slugify(watchTitle || ""), { shouldDirty: false });
 		}
-	}, [watchTitle, isEditMode, form]);
+	}, [watchTitle, form]);
 
 	// Track unsaved changes
 	useEffect(() => {
@@ -120,34 +122,37 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 		return () => window.removeEventListener("beforeunload", handleBeforeUnload);
 	}, [hasUnsavedChanges]);
 
-	// Auto-save function
+	/** Übernimmt vom Server angepasste Werte (z. B. eindeutiger Slug) ins Formular. */
+	const applySaved = useCallback(
+		(values: CreatePostInput, saved: Post) => {
+			form.reset({ ...values, slug: saved.slug });
+			setHasUnsavedChanges(false);
+			setLastSaved(new Date());
+		},
+		[form],
+	);
+
+	// Auto-save (behält den Status bei – ein veröffentlichter Beitrag bleibt veröffentlicht)
 	const autoSave = useCallback(async () => {
 		if (!isEditMode || !hasUnsavedChanges || isSubmitting) return;
+		const values = form.getValues();
+		if (!values.title?.trim()) return;
 		setIsAutoSaving(true);
 		try {
-			const values = form.getValues();
-			const response = await fetch(`/api/posts/${post.id}`, {
-				method: "PATCH",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ ...values, status: "draft" }),
-			});
-			if (!response.ok) throw new Error("Auto-save failed");
-			setLastSaved(new Date());
-			setHasUnsavedChanges(false);
-			form.reset(values);
+			const saved = await api<Post>("post-save", { query: { id: post.id }, body: values });
+			applySaved(values, saved);
 		} catch (error) {
 			console.error("Auto-save error:", error);
 		} finally {
 			setIsAutoSaving(false);
 		}
-	}, [isEditMode, hasUnsavedChanges, isSubmitting, form, post?.id]);
+	}, [isEditMode, hasUnsavedChanges, isSubmitting, form, post?.id, applySaved]);
 
-	// Auto-save interval (every 30 seconds)
 	useEffect(() => {
 		if (!isEditMode) return;
 		const interval = setInterval(() => {
 			autoSave();
-		}, 30000);
+		}, AUTOSAVE_INTERVAL_MS);
 		return () => clearInterval(interval);
 	}, [autoSave, isEditMode]);
 
@@ -155,34 +160,17 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 	const onSubmit = async (values: CreatePostInput) => {
 		setIsSubmitting(true);
 		try {
-			const url = isEditMode ? `/api/posts/${post.id}` : "/api/posts";
-			const method = isEditMode ? "PATCH" : "POST";
-			const response = await fetch(url, {
-				method,
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify(values),
+			const saved = await api<Post>("post-save", {
+				query: { id: post?.id },
+				body: values,
 			});
-			if (!response.ok) {
-				const error = await response.json();
-				throw new Error(error.message || "Failed to save post");
-			}
-			const result = await response.json();
-			const savedPost: Post = result.data;
-			setHasUnsavedChanges(false);
-			form.reset(values);
-			setLastSaved(new Date());
-			toast.success(
-				isEditMode ? "Post updated successfully" : "Post created successfully",
-			);
-			if (onSuccess) {
-				onSuccess(savedPost);
-			} else if (!isEditMode) {
-				router.push(`/posts/${savedPost.id}/edit`);
+			applySaved(values, saved);
+			toast.success(isEditMode ? "Beitrag gespeichert" : "Beitrag angelegt");
+			if (!isEditMode) {
+				navigate(`/posts/${saved.id}`, { replace: true });
 			}
 		} catch (error) {
-			toast.error(
-				error instanceof Error ? error.message : "Failed to save post",
-			);
+			toast.error(errorMessage(error, "Beitrag konnte nicht gespeichert werden"));
 		} finally {
 			setIsSubmitting(false);
 		}
@@ -191,52 +179,23 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 	// Delete post
 	const handleDelete = async () => {
 		if (!isEditMode) return;
-		if (!confirm("Are you sure you want to delete this post?")) return;
+		if (!confirm("Diesen Beitrag wirklich löschen?")) return;
 		setIsSubmitting(true);
 		try {
-			const response = await fetch(`/api/posts/${post.id}`, {
-				method: "DELETE",
-			});
-			if (!response.ok) throw new Error("Failed to delete post");
-			toast.success("Post deleted successfully");
-			router.push("/posts");
+			await api("post-delete", { query: { id: post.id }, post: true });
+			setHasUnsavedChanges(false);
+			toast.success("Beitrag gelöscht");
+			navigate("/");
 		} catch (error) {
-			toast.error(
-				error instanceof Error ? error.message : "Failed to delete post",
-			);
+			toast.error(errorMessage(error, "Beitrag konnte nicht gelöscht werden"));
 		} finally {
 			setIsSubmitting(false);
 		}
 	};
 
-	// Publish post (kept for status-based publishing via form)
-	const handlePublish = async () => {
-		if (!isEditMode) {
-			const values = form.getValues();
-			await onSubmit({ ...values, status: "published" });
-		} else {
-			setIsSubmitting(true);
-			try {
-				const response = await fetch(`/api/posts/${post.id}/publish`, {
-					method: "POST",
-				});
-				if (!response.ok) throw new Error("Failed to publish post");
-				const result = await response.json();
-				const publishedPost: Post = result.data.post;
-				toast.success("Post published successfully");
-				if (onSuccess) {
-					onSuccess(publishedPost);
-				} else {
-					router.refresh();
-				}
-			} catch (error) {
-				toast.error(
-					error instanceof Error ? error.message : "Failed to publish post",
-				);
-			} finally {
-				setIsSubmitting(false);
-			}
-		}
+	const goBack = () => {
+		if (hasUnsavedChanges && !confirm("Ungespeicherte Änderungen verwerfen?")) return;
+		navigate("/");
 	};
 
 	return (
@@ -249,23 +208,23 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 							type="button"
 							variant="ghost"
 							size="icon"
-							onClick={() => router.push("/")}
-							title="Back to Posts"
+							onClick={goBack}
+							title="Zurück zur Übersicht"
 						>
 							<ArrowLeft className="h-5 w-5" />
 						</Button>
 						<div>
 							<h1 className="text-3xl font-bold">
-								{isEditMode ? "Edit Post" : "New Post"}
+								{isEditMode ? "Beitrag bearbeiten" : "Neuer Beitrag"}
 							</h1>
 							{isEditMode && (
 								<p className="text-sm text-muted-foreground mt-1">
-									{isAutoSaving && "Saving..."}
+									{isAutoSaving && "Speichert…"}
 									{lastSaved && !isAutoSaving && (
-										<>Last saved: {lastSaved.toLocaleTimeString()}</>
+										<>Zuletzt gespeichert: {lastSaved.toLocaleTimeString("de-DE")}</>
 									)}
 									{hasUnsavedChanges && !isAutoSaving && !lastSaved && (
-										<>Unsaved changes</>
+										<>Ungespeicherte Änderungen</>
 									)}
 								</p>
 							)}
@@ -279,11 +238,11 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 								disabled={isSubmitting}
 								onClick={handleDelete}
 							>
-								Delete
+								Löschen
 							</Button>
 						)}
 						<Button type="submit" disabled={isSubmitting}>
-							{isSubmitting ? "Saving..." : "Save"}
+							{isSubmitting ? "Speichert…" : "Speichern"}
 						</Button>
 					</div>
 				</div>
@@ -297,7 +256,7 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 					>
 						<div className="flex items-center gap-2">
 							<FileText className="h-4 w-4 text-muted-foreground" />
-							<span className="font-semibold">General Information</span>
+							<span className="font-semibold">Allgemein</span>
 						</div>
 						{generalOpen ? (
 							<ChevronUp className="h-4 w-4 text-muted-foreground" />
@@ -315,14 +274,45 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 									name="title"
 									render={({ field }) => (
 										<FormItem className="md:col-span-2">
-											<FormLabel>Title *</FormLabel>
+											<FormLabel>Titel *</FormLabel>
 											<FormControl>
 												<Input
-													placeholder="Enter title"
+													placeholder="Titel eingeben"
 													{...field}
 													className="text-lg"
 												/>
 											</FormControl>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>
+
+								{/* Slug */}
+								<FormField
+									control={form.control}
+									name="slug"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Slug (URL)</FormLabel>
+											<FormControl>
+												<Input
+													placeholder="wird-aus-dem-titel-erzeugt"
+													{...field}
+													onChange={(e) => {
+														slugTouched.current = true;
+														field.onChange(e);
+													}}
+													onBlur={(e) => {
+														field.onChange(slugify(e.target.value));
+														field.onBlur();
+													}}
+												/>
+											</FormControl>
+											<FormDescription>
+												{isEditMode && post?.status === "published"
+													? "Achtung: Eine Änderung ändert die Adresse des Beitrags."
+													: "Teil der Adresse auf der Website"}
+											</FormDescription>
 											<FormMessage />
 										</FormItem>
 									)}
@@ -356,12 +346,12 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 											>
 												<FormControl>
 													<SelectTrigger>
-														<SelectValue placeholder="Select status" />
+														<SelectValue placeholder="Status wählen" />
 													</SelectTrigger>
 												</FormControl>
 												<SelectContent>
-													<SelectItem value="draft">Draft</SelectItem>
-													<SelectItem value="published">Published</SelectItem>
+													<SelectItem value="draft">Entwurf</SelectItem>
+													<SelectItem value="published">Veröffentlicht</SelectItem>
 												</SelectContent>
 											</Select>
 											<FormMessage />
@@ -391,7 +381,7 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 												/>
 											</FormControl>
 											<FormDescription>
-												Comma-separated list of tags
+												Mehrere Tags mit Komma trennen
 											</FormDescription>
 											<FormMessage />
 										</FormItem>
@@ -404,14 +394,14 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 									name="featuredImage"
 									render={({ field }) => (
 										<FormItem className="md:col-span-2">
-											<FormLabel>Featured Image</FormLabel>
+											<FormLabel>Titelbild</FormLabel>
 											<FormControl>
 												<div className="space-y-4">
 													{field.value && (
 														<div className="relative inline-block">
 															<img
 																src={field.value}
-																alt="Featured image preview"
+																alt="Vorschau Titelbild"
 																className="max-w-sm rounded-lg border border-gray-200 dark:border-gray-800"
 															/>
 															<button
@@ -448,7 +438,7 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 																onClick={() => setShowFeaturedImageUpload(true)}
 															>
 																<Upload className="mr-2 h-4 w-4" />
-																Upload image
+																Bild hochladen
 															</Button>
 															<Button
 																type="button"
@@ -458,14 +448,14 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 																}
 															>
 																<Images className="mr-2 h-4 w-4" />
-																Select from library
+																Aus Mediathek
 															</Button>
 														</div>
 													)}
 												</div>
 											</FormControl>
 											<FormDescription>
-												Upload an image to use as the post&apos;s featured image
+												Wird als Vorschaubild des Beitrags verwendet
 											</FormDescription>
 											<FormMessage />
 										</FormItem>
@@ -505,12 +495,12 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 						name="content"
 						render={({ field }) => (
 							<FormItem>
-								<FormLabel className="text-lg">Content *</FormLabel>
+								<FormLabel className="text-lg">Inhalt *</FormLabel>
 								<FormControl>
 									<Editor
 										content={field.value}
 										onChange={field.onChange}
-										placeholder="Write your post..."
+										placeholder="Beitrag schreiben…"
 									/>
 								</FormControl>
 								<FormMessage />
@@ -545,12 +535,12 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 								name="date"
 								render={({ field }) => (
 									<FormItem>
-										<FormLabel>Publication Date</FormLabel>
+										<FormLabel>Veröffentlichungsdatum</FormLabel>
 										<FormControl>
 											<Input type="date" {...field} />
 										</FormControl>
 										<FormDescription>
-											Date displayed externally as the publication date
+											Datum, das auf der Website angezeigt wird
 										</FormDescription>
 										<FormMessage />
 									</FormItem>
@@ -570,15 +560,15 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 									name="metaTitle"
 									render={({ field }) => (
 										<FormItem className="md:col-span-2">
-											<FormLabel>Meta Title</FormLabel>
+											<FormLabel>Meta-Titel</FormLabel>
 											<FormControl>
 												<Input
-													placeholder="SEO title (defaults to post title)"
+													placeholder="SEO-Titel (Standard: Beitragstitel)"
 													{...field}
 												/>
 											</FormControl>
 											<FormDescription>
-												Max. 70 characters · current: {field.value?.length ?? 0}
+												Max. 70 Zeichen · aktuell: {field.value?.length ?? 0}
 											</FormDescription>
 											<FormMessage />
 										</FormItem>
@@ -593,13 +583,13 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 											<FormLabel>Meta-Description</FormLabel>
 											<FormControl>
 												<Textarea
-													placeholder="Short description for search engines"
+													placeholder="Kurze Beschreibung für Suchmaschinen"
 													className="min-h-20 resize-none"
 													{...field}
 												/>
 											</FormControl>
 											<FormDescription>
-												Max. 160 characters · current:{" "}
+												Max. 160 Zeichen · aktuell:{" "}
 												{field.value?.length ?? 0}
 											</FormDescription>
 											<FormMessage />
@@ -629,7 +619,7 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 												/>
 											</FormControl>
 											<FormDescription>
-												Comma-separated list of keywords
+												Mehrere Keywords mit Komma trennen
 											</FormDescription>
 											<FormMessage />
 										</FormItem>
@@ -650,15 +640,15 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 									name="ogTitle"
 									render={({ field }) => (
 										<FormItem className="md:col-span-2">
-											<FormLabel>OG Title</FormLabel>
+											<FormLabel>OG-Titel</FormLabel>
 											<FormControl>
 												<Input
-													placeholder="Title for social media preview (defaults to meta title)"
+													placeholder="Titel für Social-Media-Vorschau (Standard: Meta-Titel)"
 													{...field}
 												/>
 											</FormControl>
 											<FormDescription>
-												Max. 95 characters · current: {field.value?.length ?? 0}
+												Max. 95 Zeichen · aktuell: {field.value?.length ?? 0}
 											</FormDescription>
 											<FormMessage />
 										</FormItem>
@@ -670,16 +660,16 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 									name="ogDescription"
 									render={({ field }) => (
 										<FormItem className="md:col-span-2">
-											<FormLabel>OG Description</FormLabel>
+											<FormLabel>OG-Beschreibung</FormLabel>
 											<FormControl>
 												<Textarea
-													placeholder="Description for social media preview (defaults to meta description)"
+													placeholder="Beschreibung für Social-Media-Vorschau (Standard: Meta-Description)"
 													className="min-h-20 resize-none"
 													{...field}
 												/>
 											</FormControl>
 											<FormDescription>
-												Max. 200 characters · current:{" "}
+												Max. 200 Zeichen · aktuell:{" "}
 												{field.value?.length ?? 0}
 											</FormDescription>
 											<FormMessage />
@@ -692,14 +682,14 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 									name="ogImage"
 									render={({ field }) => (
 										<FormItem className="md:col-span-2">
-											<FormLabel>OG Image</FormLabel>
+											<FormLabel>OG-Bild</FormLabel>
 											<FormControl>
 												<div className="space-y-4">
 													{field.value && (
 														<div className="relative inline-block">
 															<img
 																src={field.value}
-																alt="OG image preview"
+																alt="Vorschau OG-Bild"
 																className="max-w-sm rounded-lg border border-gray-200 dark:border-gray-800"
 															/>
 															<button
@@ -736,7 +726,7 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 																onClick={() => setShowOgImageUpload(true)}
 															>
 																<Upload className="mr-2 h-4 w-4" />
-																Upload image
+																Bild hochladen
 															</Button>
 															<Button
 																type="button"
@@ -744,15 +734,14 @@ export function PostForm({ post, onSuccess }: PostFormProps) {
 																onClick={() => setShowOgImageSelector(true)}
 															>
 																<Images className="mr-2 h-4 w-4" />
-																Select from library
+																Aus Mediathek
 															</Button>
 														</div>
 													)}
 												</div>
 											</FormControl>
 											<FormDescription>
-												Image for social media preview (recommended: 1200×630
-												px)
+												Bild für Social-Media-Vorschau (empfohlen: 1200×630 px)
 											</FormDescription>
 											<FormMessage />
 										</FormItem>

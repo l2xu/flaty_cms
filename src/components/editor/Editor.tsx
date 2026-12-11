@@ -3,7 +3,6 @@
  * Notion-like editor using TipTap
  */
 
-"use client";
 
 import { useEditor, EditorContent } from "@tiptap/react";
 import { useEffect } from "react";

@@ -1,5 +1,7 @@
 # Features Overview
 
+> **Hinweis:** Diese Dokumente stammen aus der ersten Version (Next.js + Docker). Seit Version 2 läuft Flaty CMS als PHP-Backend mit statischer React-Oberfläche auf Shared Hosting – siehe `README.md`. Die Feature-Beschreibungen gelten inhaltlich weiter, technische Details (API-Routen, Docker) nicht mehr.
+
 Dieser Ordner enthält die Dokumentation aller Features, die noch implementiert werden müssen.
 
 ## Status-Legende

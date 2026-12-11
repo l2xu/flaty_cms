@@ -6,7 +6,6 @@
  * Edit opens an inline dialog to change label, href, and target.
  */
 
-"use client";
 
 import { NodeViewWrapper } from "@tiptap/react";
 import type { NodeViewProps } from "@tiptap/react";

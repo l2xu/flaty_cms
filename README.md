@@ -1,36 +1,207 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Flaty CMS
 
-## Getting Started
+Ein kleines Flat-File-CMS für Blogbeiträge, das auf **ganz normalem Shared Hosting** läuft (z. B. Plesk, All-Inkl, Strato, IONOS). Es braucht weder Datenbank noch Node.js oder Docker, nur **PHP 8**.
 
-First, run the development server:
+- Beiträge werden als JSON-Dateien gespeichert, Bilder als Dateien im Ordner `uploads/`.
+- Logins stehen in einer einzigen Datei: `config.php`.
+- Der Button **„Website aktualisieren“** ruft einen Webhook auf. Danach ist die Arbeit des CMS beendet.
+- Die Website holt sich die Inhalte beim Bauen über die **Content-API**.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+```
+┌──────────────┐  „Website aktualisieren“   ┌─────────────────────┐
+│  Flaty CMS   │ ─────── Webhook ─────────▶ │ Build-System        │
+│ (Webhoster,  │                            │ (GitHub Actions,    │
+│  Ordner /cms)│ ◀── GET api.php?action= ── │  Coolify, n8n, …)   │
+└──────────────┘       content              └──────────┬──────────┘
+                                                       │ baut & lädt hoch
+                                                       ▼
+                                                ┌─────────────┐
+                                                │  Website    │
+                                                └─────────────┘
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+**Warum baut das CMS die Website nicht selbst?** Ein CMS verwaltet Inhalte. Wie die Website daraus gebaut und wohin sie hochgeladen wird, gehört zum Website-Projekt. Shared Hosting könnte einen Build (Node, Astro, Next …) auch gar nicht ausführen. So bleibt das CMS klein, sicher und für jede Website wiederverwendbar.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+---
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Installation auf dem Webhoster (z. B. Plesk)
 
-## Learn More
+**Voraussetzungen:** PHP 8.0 oder neuer. Empfohlen sind die PHP-Erweiterungen *GD* (verkleinert Bilder und wandelt sie in WebP um) und *cURL*. Beide sind bei praktisch jedem Hoster aktiv. Apache mit `.htaccess` ist Standard bei Plesk.
 
-To learn more about Next.js, take a look at the following resources:
+1. Release bauen (siehe [Entwicklung](#entwicklung)) oder `release/flaty-cms-<version>.zip` verwenden.
+2. Im Plesk-Dateimanager einen Ordner anlegen, z. B. `httpdocs/cms`, die Zip hochladen und dort **entpacken**. Alternativ den Inhalt von `dist/` per FTP hochladen.
+3. `config.sample.php` nach **`config.php`** kopieren und anpassen:
+   - Benutzer und Passwörter (`users`)
+   - Webhook-URL (`webhook.url`)
+   - API-Schlüssel für den Website-Build (`content_api_key`)
+4. Prüfen, dass PHP in die Ordner `data/` und `uploads/` schreiben darf (bei Plesk ist das Standard).
+5. `https://deine-domain.de/cms/` aufrufen und anmelden.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Eigene Subdomain (z. B. `cms.deine-domain.de`) funktioniert genauso: den Inhalt dort ins Hauptverzeichnis legen.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Ordner auf dem Server
 
-## Deploy on Vercel
+```
+cms/
+├── index.html, assets/   Oberfläche (statisch)
+├── api.php               einziger PHP-Einstiegspunkt
+├── core/                 PHP-Code (per .htaccess gesperrt)
+├── config.php            ← deine Einstellungen (wird nie überschrieben)
+├── data/                 ← Beiträge, Sitzungen, Protokolle (per .htaccess gesperrt)
+│   └── posts/<id>.json
+└── uploads/              ← Bilder & PDFs (öffentlich, damit die Website sie laden kann)
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### Updates einspielen
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Neue Version hochladen und alles überschreiben. Das Release enthält **keine** `config.php` und keine Inhalte in `data/` oder `uploads/`, deshalb gehen dabei weder Zugangsdaten noch Beiträge verloren.
+
+---
+
+## Konfiguration (`config.php`)
+
+Alle Optionen sind in [`server/config.sample.php`](server/config.sample.php) kommentiert. Die wichtigsten:
+
+| Option | Bedeutung |
+|---|---|
+| `users` | `'benutzername' => ['password' => '…', 'name' => 'Anzeigename']`. Das Passwort darf im Klartext stehen oder als Hash von `password_hash()`. Wird ein Passwort geändert, wird der Benutzer sofort überall abgemeldet. |
+| `webhook.url` | Wird beim Klick auf „Website aktualisieren“ aufgerufen. |
+| `webhook.secret` | Optional. Signiert die Anfrage, Header `X-Flaty-Signature: sha256=<HMAC>`. |
+| `webhook.headers` / `webhook.body` | Optional, z. B. für GitHub oder Coolify (siehe unten). |
+| `content_api_key` | Schlüssel für die Content-API. Leer = API deaktiviert. |
+| `data_dir` | Speicherort der Beiträge. Am sichersten außerhalb des Web-Verzeichnisses, z. B. `dirname(__DIR__) . '/cms-data'`. |
+| `max_upload_mb`, `image_max_width`, `image_quality` | Upload-Grenze und Bildverarbeitung. |
+
+---
+
+## Website-Build anbinden
+
+### 1. Content-API
+
+```bash
+curl -H "Authorization: Bearer <content_api_key>" \
+  "https://deine-domain.de/cms/api.php?action=content"
+```
+
+| Aufruf | Ergebnis |
+|---|---|
+| `?action=content` | alle **veröffentlichten** Beiträge, neueste zuerst (nach `date`, sonst `publishedAt`) |
+| `?action=content&limit=10&offset=0` | Seitenweise |
+| `?action=content&slug=mein-beitrag` | ein einzelner Beitrag |
+
+Statt `Authorization: Bearer …` geht auch der Header `X-API-Key: …`. Entwürfe werden nie ausgeliefert.
+
+Antwort (gekürzt):
+
+```json
+{
+  "success": true,
+  "data": {
+    "posts": [
+      {
+        "id": "…", "title": "…", "slug": "mein-beitrag", "status": "published",
+        "content": "<p>HTML aus dem Editor … <img src=\"https://deine-domain.de/cms/uploads/…webp\"></p>",
+        "featuredImage": "https://deine-domain.de/cms/uploads/…webp",
+        "tags": [], "date": "2026-02-21", "publishedAt": "…", "updatedAt": "…",
+        "metaTitle": "…", "metaDescription": "…", "keywords": [], "ogTitle": "…", "ogDescription": "…", "ogImage": "…"
+      }
+    ],
+    "total": 12, "limit": 12, "offset": 0,
+    "baseUrl": "https://deine-domain.de/cms"
+  }
+}
+```
+
+Bild-URLs sind absolut. Der Build kann sie direkt verlinken oder herunterladen und mit der Website ausliefern.
+
+### 2. Webhook
+
+Beim Klick auf „Website aktualisieren“ sendet das CMS (Standard-Payload):
+
+```http
+POST <webhook.url>
+Content-Type: application/json
+X-Flaty-Event: deploy
+X-Flaty-Signature: sha256=<HMAC-SHA256 des Bodys mit webhook.secret>
+
+{"event":"deploy","source":"flaty-cms","site":"…","timestamp":"…","triggeredBy":"…",
+ "publishedPosts":12,"contentUrl":"https://deine-domain.de/cms/api.php?action=content"}
+```
+
+Antwortet der Empfänger nicht mit 2xx, zeigt das CMS einen Fehler an. Die Oberfläche zeigt außerdem, ob es Änderungen gibt, die noch nicht an die Website übergeben wurden.
+
+**Beispiel GitHub Actions** (`repository_dispatch`):
+
+```php
+'webhook' => [
+    'url'     => 'https://api.github.com/repos/OWNER/REPO/dispatches',
+    'headers' => [
+        'Authorization' => 'Bearer <GitHub-Token mit Contents: write>',
+        'Accept'        => 'application/vnd.github+json',
+    ],
+    'body'    => ['event_type' => 'cms-deploy'],
+],
+```
+
+```yaml
+# .github/workflows/deploy.yml im Website-Repository
+on:
+  repository_dispatch:
+    types: [cms-deploy]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -fsS -H "Authorization: Bearer ${{ secrets.CMS_API_KEY }}" \
+            "https://deine-domain.de/cms/api.php?action=content" > content.json
+      - run: npm ci && npm run build   # Build liest content.json
+      # … danach per FTP/SFTP/rsync hochladen
+```
+
+**Coolify / Netlify / Vercel:** Deploy-Hook-URL als `webhook.url` eintragen, bei Coolify zusätzlich `'headers' => ['Authorization' => 'Bearer <token>']`.
+
+**n8n:** Webhook-Node als Empfänger. Die Signatur lässt sich mit `webhook.secret` prüfen.
+
+---
+
+## Entwicklung
+
+Voraussetzungen: Node.js 20+ und PHP 8 lokal (`brew install php`).
+
+```bash
+npm install
+cp server/config.sample.php server/config.php   # Passwort setzen!
+npm run dev        # Oberfläche http://localhost:5173, PHP-Backend auf :8080
+npm run build      # Typecheck + Build → dist/ und release/flaty-cms-<version>.zip
+npm run preview    # gebaute Version aus dist/ testen (dist/config.php nötig)
+```
+
+| Ordner | Inhalt |
+|---|---|
+| `src/` | Oberfläche: React, Vite, Tailwind, shadcn/ui, TipTap. Wird zu statischen Dateien gebaut. |
+| `server/` | PHP-Backend. Wird beim Build 1:1 nach `dist/` kopiert, ohne `config.php`, `data/` und `uploads/`. |
+| `scripts/` | `dev.mjs` (Entwicklungsserver), `release.mjs` (Release zusammenstellen) |
+
+Die Oberfläche nutzt Hash-URLs (`/cms/#/posts/…`) und relative Pfade. Dadurch läuft sie in jedem Unterordner ohne Rewrite-Regeln.
+
+---
+
+## Sicherheit
+
+- `config.php`, `core/` und `data/` sind per `.htaccess` gesperrt. Zusätzlich hat jeder Beitrag eine zufällige UUID als Dateinamen.
+- Anmeldung über PHP-Sessions (HttpOnly-Cookie, nur für den CMS-Ordner), CSRF-Token für alle Änderungen.
+- Nach 8 Fehlversuchen pro IP ist der Login 15 Minuten gesperrt.
+- Uploads: nur Bilder und PDFs, der Inhalt wird gegen die Endung geprüft. SVGs mit Skripten werden abgelehnt, und im Ordner `uploads/` wird nie PHP ausgeführt.
+
+## Fehlersuche
+
+| Problem | Lösung |
+|---|---|
+| „config.php fehlt“ | `config.sample.php` nach `config.php` kopieren. |
+| Upload bricht bei großen Bildern ab | In Plesk unter *PHP-Einstellungen* `upload_max_filesize` und `post_max_size` erhöhen. |
+| Speichern gibt HTTP 403 | Web-Firewall (ModSecurity) blockiert HTML im Request. In Plesk unter *Web Application Firewall* für die Domain lockern bzw. die Regel-ID ausschließen. |
+| Content-API meldet „API-Key erforderlich“, obwohl er stimmt | Der Server reicht den `Authorization`-Header nicht weiter. Stattdessen `X-API-Key` verwenden. |
+| Bild-URLs in der API zeigen auf die falsche Domain | `public_url` in `config.php` setzen. |

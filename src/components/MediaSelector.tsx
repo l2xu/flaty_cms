@@ -1,5 +1,3 @@
-"use client";
-
 import { useState, useEffect } from "react";
 import type { MediaFile } from "@/types/media";
 import {
@@ -9,11 +7,11 @@ import {
 	DialogHeader,
 	DialogTitle,
 } from "@/components/ui/dialog";
-import { MediaLibrary } from "./MediaLibrary";
 import { MediaUpload } from "./MediaUpload";
 import { Button } from "./ui/button";
 import { Upload, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { api, errorMessage } from "@/lib/api";
 
 interface MediaSelectorProps {
 	open: boolean;
@@ -41,12 +39,8 @@ export function MediaSelector({
 	const loadFiles = async () => {
 		try {
 			setIsLoading(true);
-			const response = await fetch("/api/media");
-			if (!response.ok) {
-				throw new Error("Failed to fetch files");
-			}
-			const data = await response.json();
-			let mediaFiles = data.data.files;
+			const data = await api<{ files: MediaFile[] }>("media");
+			let mediaFiles = data.files;
 
 			// Apply filter
 			if (filter === "images") {
@@ -55,8 +49,7 @@ export function MediaSelector({
 
 			setFiles(mediaFiles);
 		} catch (error) {
-			console.error("Error loading files:", error);
-			toast.error("Failed to load media files");
+			toast.error(errorMessage(error, "Medien konnten nicht geladen werden"));
 		} finally {
 			setIsLoading(false);
 		}
@@ -71,23 +64,20 @@ export function MediaSelector({
 		<Dialog open={open} onOpenChange={onOpenChange}>
 			<DialogContent className="max-w-6xl max-h-[90vh] overflow-hidden flex flex-col">
 				<DialogHeader>
-					<DialogTitle>Select from Media Library</DialogTitle>
+					<DialogTitle>Aus Mediathek auswählen</DialogTitle>
 					<DialogDescription>
-						Choose a file from your media library or upload a new one
+						Datei aus der Mediathek wählen oder eine neue hochladen
 					</DialogDescription>
 				</DialogHeader>
 
 				{/* Upload Button */}
 				<div className="flex justify-end">
 					<MediaUpload
-						onUploadComplete={(file) => {
-							loadFiles();
-							toast.success("File uploaded successfully");
-						}}
+						onUploadComplete={() => loadFiles()}
 					>
 						<Button variant="outline" size="sm">
 							<Upload className="h-4 w-4 mr-2" />
-							Upload New File
+							Neue Datei hochladen
 						</Button>
 					</MediaUpload>
 				</div>
@@ -118,7 +108,7 @@ function MediaSelectorGrid({
 	if (files.length === 0) {
 		return (
 			<div className="text-center py-12">
-				<p className="text-muted-foreground">No files found</p>
+				<p className="text-muted-foreground">Keine Dateien gefunden</p>
 			</div>
 		);
 	}
@@ -127,6 +117,7 @@ function MediaSelectorGrid({
 		<div className="grid grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3">
 			{files.map((file) => (
 				<button
+					type="button"
 					key={file.filename}
 					onClick={() => onSelect(file)}
 					className="group relative border rounded-lg overflow-hidden bg-card hover:shadow-lg transition-all hover:scale-105 focus:outline-none focus:ring-2 focus:ring-primary"

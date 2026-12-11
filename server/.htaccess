@@ -1,0 +1,30 @@
+# Flaty CMS
+DirectoryIndex index.html
+
+# Authorization-Header an PHP weiterreichen (für die Content-API; nötig bei PHP-FPM/FastCGI)
+<IfModule mod_rewrite.c>
+	RewriteEngine On
+	RewriteCond %{HTTP:Authorization} .
+	RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+</IfModule>
+
+# Konfiguration und Doku nicht ausliefern
+<FilesMatch "^(config(\.sample)?\.php|.*\.md)$">
+	<IfModule mod_authz_core.c>
+		Require all denied
+	</IfModule>
+	<IfModule !mod_authz_core.c>
+		Order deny,allow
+		Deny from all
+	</IfModule>
+</FilesMatch>
+
+<IfModule mod_headers.c>
+	Header always set X-Content-Type-Options "nosniff"
+	Header always set X-Frame-Options "DENY"
+	Header always set Referrer-Policy "same-origin"
+	# Oberfläche nach Updates sofort neu laden, Assets (mit Hash im Namen) lange cachen
+	<FilesMatch "^index\.html$">
+		Header set Cache-Control "no-cache"
+	</FilesMatch>
+</IfModule>

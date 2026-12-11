@@ -1,6 +1,4 @@
-"use client";
-
-import { useRouter, useSearchParams } from "next/navigation";
+import { Link, useSearchParams } from "react-router";
 import { useEffect, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,8 +11,6 @@ import {
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Search, X, LayoutGrid, LayoutList, Plus } from "lucide-react";
-import Link from "next/link";
-import { TriggerDeploymentButton } from "./TriggerDeploymentButton";
 
 interface PostFiltersProps {
 	availableTags: string[];
@@ -29,8 +25,7 @@ export function PostFilters({
 	onViewModeChange,
 	postCount,
 }: PostFiltersProps) {
-	const router = useRouter();
-	const searchParams = useSearchParams();
+	const [searchParams, setSearchParams] = useSearchParams();
 
 	const [search, setSearch] = useState(searchParams.get("search") || "");
 	const [status, setStatus] = useState(searchParams.get("status") || "all");
@@ -41,11 +36,13 @@ export function PostFilters({
 
 	// Debounced search
 	useEffect(() => {
+		if (search === (searchParams.get("search") || "")) return;
 		const timer = setTimeout(() => {
 			updateURL({ search });
 		}, 300);
 
 		return () => clearTimeout(timer);
+		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [search]);
 
 	const updateURL = (updates: Record<string, string>) => {
@@ -59,7 +56,7 @@ export function PostFilters({
 			}
 		});
 
-		router.push(`/?${params.toString()}`);
+		setSearchParams(params, { replace: true });
 	};
 
 	const handleStatusChange = (value: string) => {
@@ -82,7 +79,7 @@ export function PostFilters({
 		setStatus("all");
 		setSelectedTag("all");
 		setSort("date-desc");
-		router.push("/");
+		setSearchParams(new URLSearchParams(), { replace: true });
 	};
 
 	const hasActiveFilters =
@@ -92,13 +89,12 @@ export function PostFilters({
 		<div className="space-y-4">
 			<div className="flex items-center justify-between">
 				<div>
-					<h1 className="text-3xl font-bold">Posts</h1>
+					<h1 className="text-3xl font-bold">Beiträge</h1>
 					<p className="text-sm text-muted-foreground mt-1">
-						{postCount} {postCount === 1 ? "post" : "posts"} gefunden
+						{postCount} {postCount === 1 ? "Beitrag" : "Beiträge"} gefunden
 					</p>
 				</div>
 				<div className="flex items-center gap-2">
-					<TriggerDeploymentButton />
 					<Button
 						variant={viewMode === "grid" ? "default" : "outline"}
 						size="icon"
@@ -116,23 +112,23 @@ export function PostFilters({
 						<LayoutList className="h-4 w-4" />
 					</Button>
 					<Button asChild size="sm" className="ml-2">
-						<Link href="/posts/new">
+						<Link to="/posts/new">
 							<Plus className="h-4 w-4 mr-2" />
-							Neuer Post
+							Neuer Beitrag
 						</Link>
 					</Button>
 				</div>
 			</div>
 
-			<div className="flex gap-8 ">
+			<div className="flex flex-wrap gap-x-8 gap-y-4">
 				{/* Search */}
 				<div className="space-y-2">
-					<Label htmlFor="search">Search</Label>
+					<Label htmlFor="search">Suche</Label>
 					<div className="relative">
 						<Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
 						<Input
 							id="search"
-							placeholder="Search posts..."
+							placeholder="Beiträge durchsuchen…"
 							value={search}
 							onChange={(e) => setSearch(e.target.value)}
 							className="pl-8"
@@ -148,9 +144,9 @@ export function PostFilters({
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>
-							<SelectItem value="all">All</SelectItem>
-							<SelectItem value="published">Published</SelectItem>
-							<SelectItem value="draft">Draft</SelectItem>
+							<SelectItem value="all">Alle</SelectItem>
+							<SelectItem value="published">Veröffentlicht</SelectItem>
+							<SelectItem value="draft">Entwurf</SelectItem>
 						</SelectContent>
 					</Select>
 				</div>
@@ -163,7 +159,7 @@ export function PostFilters({
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>
-							<SelectItem value="all">All Tags</SelectItem>
+							<SelectItem value="all">Alle Tags</SelectItem>
 							{availableTags.map((tag) => (
 								<SelectItem key={tag} value={tag}>
 									{tag}
@@ -175,16 +171,16 @@ export function PostFilters({
 
 				{/* Sort */}
 				<div className="space-y-2">
-					<Label htmlFor="sort">Sort by</Label>
+					<Label htmlFor="sort">Sortierung</Label>
 					<Select value={sort} onValueChange={handleSortChange}>
 						<SelectTrigger id="sort">
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>
-							<SelectItem value="date-desc">Newest First</SelectItem>
-							<SelectItem value="date-asc">Oldest First</SelectItem>
-							<SelectItem value="title-asc">Title A-Z</SelectItem>
-							<SelectItem value="title-desc">Title Z-A</SelectItem>
+							<SelectItem value="date-desc">Neueste zuerst</SelectItem>
+							<SelectItem value="date-asc">Älteste zuerst</SelectItem>
+							<SelectItem value="title-asc">Titel A–Z</SelectItem>
+							<SelectItem value="title-desc">Titel Z–A</SelectItem>
 						</SelectContent>
 					</Select>
 				</div>
@@ -198,7 +194,7 @@ export function PostFilters({
 						onClick={clearFilters}
 						className="h-8 px-2 lg:px-3"
 					>
-						Clear Filters
+						Filter zurücksetzen
 						<X className="ml-2 h-4 w-4" />
 					</Button>
 				</div>

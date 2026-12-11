@@ -3,7 +3,6 @@
  * Notion-like toolbar for text formatting
  */
 
-"use client";
 
 import type { Editor } from "@tiptap/react";
 import { useState } from "react";

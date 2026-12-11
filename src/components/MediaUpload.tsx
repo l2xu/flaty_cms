@@ -1,5 +1,3 @@
-"use client";
-
 import { useState, useCallback } from "react";
 import { MediaDropzone } from "./MediaDropzone";
 import { Button } from "./ui/button";
@@ -13,6 +11,7 @@ import {
 } from "./ui/dialog";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
+import { api, errorMessage } from "@/lib/api";
 
 export interface UploadedFileData {
 	filename: string;
@@ -65,36 +64,18 @@ export function MediaUpload({
 				const formData = new FormData();
 				formData.append("file", file);
 
-				const response = await fetch("/api/media/upload", {
-					method: "POST",
-					body: formData,
-				});
-
-				const result = await response.json();
-
-				if (!response.ok) {
-					throw new Error(result.error || "Upload failed");
-				}
-
-				// Success callback
-				if (onUploadComplete && result.data) {
-					onUploadComplete(result.data);
-				}
-
-				toast.success(`${file.name} uploaded successfully`);
+				const uploaded = await api<UploadedFileData>("media-upload", { form: formData });
+				onUploadComplete?.(uploaded);
+				toast.success(`${file.name} hochgeladen`);
 			}
 
 			// Clear files after successful upload
 			setFiles([]);
 			setDialogOpen(false);
 		} catch (error) {
-			const errorMessage =
-				error instanceof Error ? error.message : "Upload failed";
-			toast.error(errorMessage);
-
-			if (onUploadError) {
-				onUploadError(errorMessage);
-			}
+			const message = errorMessage(error, "Upload fehlgeschlagen");
+			toast.error(message);
+			onUploadError?.(message);
 		} finally {
 			setUploading(false);
 		}
@@ -116,9 +97,9 @@ export function MediaUpload({
 				<DialogTrigger asChild>{children}</DialogTrigger>
 				<DialogContent>
 					<DialogHeader>
-						<DialogTitle>Upload Files</DialogTitle>
+						<DialogTitle>Dateien hochladen</DialogTitle>
 						<DialogDescription>
-							Upload images or documents to your media library
+							Bilder oder Dokumente in die Mediathek hochladen
 						</DialogDescription>
 					</DialogHeader>
 					<MediaDropzone
@@ -131,6 +112,7 @@ export function MediaUpload({
 					/>
 					{showUploadButton && !autoUpload && files.length > 0 && (
 						<Button
+							type="button"
 							onClick={handleUpload}
 							disabled={uploading}
 							className="mt-4 w-full"
@@ -138,10 +120,10 @@ export function MediaUpload({
 							{uploading ? (
 								<>
 									<Loader2 className="mr-2 h-4 w-4 animate-spin" />
-									Uploading...
+									Wird hochgeladen…
 								</>
 							) : (
-								`Upload ${files.length} ${files.length === 1 ? "file" : "files"}`
+								`${files.length} ${files.length === 1 ? "Datei" : "Dateien"} hochladen`
 							)}
 						</Button>
 					)}
@@ -171,10 +153,10 @@ export function MediaUpload({
 					{uploading ? (
 						<>
 							<Loader2 className="mr-2 h-4 w-4 animate-spin" />
-							Uploading...
+							Wird hochgeladen…
 						</>
 					) : (
-						`Upload ${files.length} ${files.length === 1 ? "file" : "files"}`
+						`${files.length} ${files.length === 1 ? "Datei" : "Dateien"} hochladen`
 					)}
 				</Button>
 			)}

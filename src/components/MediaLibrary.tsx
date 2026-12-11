@@ -1,6 +1,4 @@
-"use client";
-
-import { useState, useEffect, useMemo } from "react";
+import { useState, useMemo } from "react";
 import type { MediaFile } from "@/types/media";
 import { MediaGrid } from "./MediaGrid";
 import { Input } from "@/components/ui/input";
@@ -13,9 +11,12 @@ import {
 } from "@/components/ui/select";
 import { Search, Filter } from "lucide-react";
 import { toast } from "sonner";
+import { api, errorMessage } from "@/lib/api";
 
 interface MediaLibraryProps {
-	initialFiles: MediaFile[];
+	files: MediaFile[];
+	/** Nach Löschen/Umbenennen neu laden */
+	onChanged: () => void;
 	showHeader?: boolean;
 }
 
@@ -28,76 +29,28 @@ type SortOption =
 	| "size-asc";
 type FilterOption = "all" | "images" | "documents";
 
-export function MediaLibrary({
-	initialFiles,
-	showHeader = true,
-}: MediaLibraryProps) {
-	const [files, setFiles] = useState<MediaFile[]>(initialFiles);
+export function MediaLibrary({ files, onChanged, showHeader = true }: MediaLibraryProps) {
 	const [searchQuery, setSearchQuery] = useState("");
 	const [sortBy, setSortBy] = useState<SortOption>("date-desc");
 	const [filterBy, setFilterBy] = useState<FilterOption>("all");
-	const [isLoading, setIsLoading] = useState(false);
 
-	// Refresh files list
-	const refreshFiles = async () => {
-		try {
-			setIsLoading(true);
-			const response = await fetch("/api/media");
-			if (!response.ok) {
-				throw new Error("Failed to fetch files");
-			}
-			const data = await response.json();
-			setFiles(data.data.files);
-		} catch (error) {
-			console.error("Error refreshing files:", error);
-			toast.error("Failed to refresh files");
-		} finally {
-			setIsLoading(false);
-		}
-	};
-
-	// Delete file
 	const handleDelete = async (filename: string) => {
 		try {
-			const response = await fetch(`/api/media/${filename}`, {
-				method: "DELETE",
-			});
-
-			if (!response.ok) {
-				throw new Error("Failed to delete file");
-			}
-
-			toast.success("File deleted successfully");
-			await refreshFiles();
+			await api("media-delete", { query: { file: filename }, post: true });
+			toast.success("Datei gelöscht");
+			onChanged();
 		} catch (error) {
-			console.error("Error deleting file:", error);
-			toast.error("Failed to delete file");
+			toast.error(errorMessage(error, "Datei konnte nicht gelöscht werden"));
 		}
 	};
 
-	// Rename file
 	const handleRename = async (oldFilename: string, newFilename: string) => {
 		try {
-			const response = await fetch(`/api/media/${oldFilename}`, {
-				method: "PATCH",
-				headers: {
-					"Content-Type": "application/json",
-				},
-				body: JSON.stringify({ newFilename }),
-			});
-
-			if (!response.ok) {
-				const data = await response.json();
-				throw new Error(data.error || "Failed to rename file");
-			}
-
-			toast.success("File renamed successfully");
-			await refreshFiles();
+			await api("media-rename", { query: { file: oldFilename }, body: { newFilename } });
+			toast.success("Datei umbenannt");
+			onChanged();
 		} catch (error) {
-			console.error("Error renaming file:", error);
-			toast.error(
-				error instanceof Error ? error.message : "Failed to rename file",
-			);
+			toast.error(errorMessage(error, "Datei konnte nicht umbenannt werden"));
 		}
 	};
 
@@ -155,7 +108,7 @@ export function MediaLibrary({
 					<div className="relative flex-1">
 						<Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
 						<Input
-							placeholder="Search files..."
+							placeholder="Dateien durchsuchen…"
 							value={searchQuery}
 							onChange={(e) => setSearchQuery(e.target.value)}
 							className="pl-9"
@@ -172,9 +125,9 @@ export function MediaLibrary({
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>
-							<SelectItem value="all">All Files</SelectItem>
-							<SelectItem value="images">Images Only</SelectItem>
-							<SelectItem value="documents">Documents Only</SelectItem>
+							<SelectItem value="all">Alle Dateien</SelectItem>
+							<SelectItem value="images">Nur Bilder</SelectItem>
+							<SelectItem value="documents">Nur Dokumente</SelectItem>
 						</SelectContent>
 					</Select>
 
@@ -187,12 +140,12 @@ export function MediaLibrary({
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>
-							<SelectItem value="date-desc">Newest First</SelectItem>
-							<SelectItem value="date-asc">Oldest First</SelectItem>
-							<SelectItem value="name-asc">Name A-Z</SelectItem>
-							<SelectItem value="name-desc">Name Z-A</SelectItem>
-							<SelectItem value="size-desc">Largest First</SelectItem>
-							<SelectItem value="size-asc">Smallest First</SelectItem>
+							<SelectItem value="date-desc">Neueste zuerst</SelectItem>
+							<SelectItem value="date-asc">Älteste zuerst</SelectItem>
+							<SelectItem value="name-asc">Name A–Z</SelectItem>
+							<SelectItem value="name-desc">Name Z–A</SelectItem>
+							<SelectItem value="size-desc">Größte zuerst</SelectItem>
+							<SelectItem value="size-asc">Kleinste zuerst</SelectItem>
 						</SelectContent>
 					</Select>
 				</div>
@@ -200,7 +153,7 @@ export function MediaLibrary({
 
 			{/* Stats */}
 			<div className="text-sm text-muted-foreground">
-				Showing {filteredAndSortedFiles.length} of {files.length} files
+				{filteredAndSortedFiles.length} von {files.length} Dateien
 			</div>
 
 			{/* Grid */}

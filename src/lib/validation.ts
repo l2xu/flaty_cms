@@ -10,10 +10,11 @@ export const postStatusSchema = z.enum(["draft", "published"]);
  * Client sends minimal data, server generates id, slug, timestamps
  */
 export const createPostSchema = z.object({
-	title: z.string().min(1, "Title is required").max(200, "Title too long"),
-	content: z.string().min(1, "Content is required"),
-	author: z.string().min(1, "Author is required").optional(),
-	excerpt: z.string().max(500, "Excerpt too long").optional(),
+	title: z.string().trim().min(1, "Bitte einen Titel eingeben").max(200, "Titel zu lang (max. 200 Zeichen)"),
+	slug: z.string().max(120, "Slug zu lang (max. 120 Zeichen)").optional(),
+	content: z.string().min(1, "Bitte Inhalt eingeben"),
+	author: z.string().max(100).optional(),
+	excerpt: z.string().max(500, "Auszug zu lang (max. 500 Zeichen)").optional(),
 	status: postStatusSchema,
 	featuredImage: z.string().optional(),
 	tags: z.array(z.string()).optional(),
@@ -42,8 +43,9 @@ export const createPostSchema = z.object({
  */
 export const updatePostSchema = z.object({
 	title: z.string().min(1).max(200).optional(),
+	slug: z.string().max(120).optional(),
 	content: z.string().min(1).optional(),
-	author: z.string().min(1).optional(),
+	author: z.string().max(100).optional(),
 	excerpt: z.string().max(500).optional(),
 	status: postStatusSchema.optional(),
 	featuredImage: z.string().optional(),

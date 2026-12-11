@@ -1,8 +1,0 @@
-node_modules
-.next
-.git
-.github
-.env*
-content/*
-!content/posts/.gitkeep
-!content/media/.gitkeep

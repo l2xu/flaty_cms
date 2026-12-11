@@ -20,7 +20,7 @@ export function formatFileSize(bytes: number): string {
 	const k = 1024;
 	const i = Math.floor(Math.log(bytes) / Math.log(k));
 
-	return `${(bytes / Math.pow(k, i)).toFixed(1)} ${units[i]}`;
+	return `${(bytes / Math.pow(k, i)).toFixed(1).replace(".", ",")} ${units[i]}`;
 }
 
 /**
@@ -33,13 +33,13 @@ export function formatDate(dateString: string): string {
 	const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24));
 
 	if (diffInDays === 0) {
-		return "Today";
+		return "Heute";
 	} else if (diffInDays === 1) {
-		return "Yesterday";
+		return "Gestern";
 	} else if (diffInDays < 7) {
-		return `${diffInDays} days ago`;
+		return `vor ${diffInDays} Tagen`;
 	} else {
-		return date.toLocaleDateString("en-US", {
+		return date.toLocaleDateString("de-DE", {
 			year: "numeric",
 			month: "short",
 			day: "numeric",

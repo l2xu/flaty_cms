@@ -1,5 +1,3 @@
-"use client";
-
 import { Post } from "@/types/post";
 import {
 	Card,
@@ -10,25 +8,18 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { FileText } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useNavigate } from "react-router";
+import { formatDate, statusLabel } from "@/lib/format";
 
 interface PostCardProps {
 	post: Post;
 }
 
 export function PostCard({ post }: PostCardProps) {
-	const router = useRouter();
+	const navigate = useNavigate();
 
 	const handleCardClick = () => {
-		router.push(`/posts/${post.id}/edit`);
-	};
-
-	const formatDate = (dateString: string) => {
-		return new Date(dateString).toLocaleDateString("de-DE", {
-			year: "numeric",
-			month: "short",
-			day: "numeric",
-		});
+		navigate(`/posts/${post.id}`);
 	};
 
 	return (
@@ -55,7 +46,7 @@ export function PostCard({ post }: PostCardProps) {
 					<Badge
 						variant={post.status === "published" ? "default" : "secondary"}
 					>
-						{post.status}
+						{statusLabel(post.status)}
 					</Badge>
 				</div>
 				{post.excerpt && (
@@ -68,15 +59,15 @@ export function PostCard({ post }: PostCardProps) {
 			<CardContent className="flex-1">
 				<div className="space-y-2 text-sm text-muted-foreground">
 					<div>
-						<span className="font-medium">Author:</span> {post.author}
+						<span className="font-medium">Autor:</span> {post.author}
 					</div>
 					<div>
-						<span className="font-medium">Created:</span>{" "}
+						<span className="font-medium">Erstellt:</span>{" "}
 						{formatDate(post.createdAt)}
 					</div>
 					{post.publishedAt && (
 						<div>
-							<span className="font-medium">Published:</span>{" "}
+							<span className="font-medium">Veröffentlicht:</span>{" "}
 							{formatDate(post.publishedAt)}
 						</div>
 					)}

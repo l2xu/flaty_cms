@@ -1,8 +1,5 @@
-"use client";
-
 import { useState, useCallback } from "react";
-import Image from "next/image";
-import Link from "next/link";
+import { Link } from "react-router";
 import type { MediaFile } from "@/types/media";
 import { formatFileSize, formatDate } from "@/types/media";
 import { Button } from "@/components/ui/button";
@@ -28,6 +25,7 @@ import {
 	ExternalLink,
 } from "lucide-react";
 import { toast } from "sonner";
+import { absoluteUrl, api } from "@/lib/api";
 
 interface PostUsage {
 	id: string;
@@ -51,8 +49,7 @@ export function MediaGrid({ files, onDelete, onRename }: MediaGridProps) {
 	const [newFilename, setNewFilename] = useState("");
 
 	const copyUrl = (url: string, filename: string) => {
-		const fullUrl = `${window.location.origin}${url}`;
-		navigator.clipboard.writeText(fullUrl);
+		navigator.clipboard.writeText(absoluteUrl(url));
 		toast.success(`URL kopiert: ${filename}`);
 	};
 
@@ -72,11 +69,10 @@ export function MediaGrid({ files, onDelete, onRename }: MediaGridProps) {
 		setUsageLoading(true);
 		setUsagePosts([]);
 		try {
-			const response = await fetch(`/api/media/${file.filename}/usage`);
-			if (response.ok) {
-				const data = await response.json();
-				setUsagePosts(data.data?.posts ?? []);
-			}
+			const data = await api<{ posts: PostUsage[] }>("media-usage", {
+				query: { file: file.filename },
+			});
+			setUsagePosts(data.posts);
 		} catch {
 			// Usage check failed – show dialog without usage info
 		} finally {
@@ -138,12 +134,11 @@ export function MediaGrid({ files, onDelete, onRename }: MediaGridProps) {
 						{/* Thumbnail */}
 						<div className="aspect-square bg-muted flex items-center justify-center relative">
 							{file.isImage ? (
-								<Image
+								<img
 									src={file.url}
 									alt={file.filename}
-									fill
-									className="object-cover"
-									sizes="(max-width: 768px) 50vw, (max-width: 1200px) 33vw, 20vw"
+									loading="lazy"
+									className="absolute inset-0 h-full w-full object-cover"
 								/>
 							) : (
 								<FileText className="h-12 w-12 text-muted-foreground" />
@@ -198,6 +193,7 @@ export function MediaGrid({ files, onDelete, onRename }: MediaGridProps) {
 								</p>
 							</div>
 							<button
+								type="button"
 								className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
 								onClick={() => setPreviewFile(null)}
 								aria-label="Schließen"
@@ -222,7 +218,6 @@ export function MediaGrid({ files, onDelete, onRename }: MediaGridProps) {
 						{/* Preview area – grows to fill available space */}
 						<div className="relative flex-1 min-h-0 bg-muted/40 flex items-center justify-center">
 							{previewFile.isImage ? (
-								/* eslint-disable-next-line @next/next/no-img-element */
 								<img
 									src={previewFile.url}
 									alt={displayName(previewFile.filename)}
@@ -326,7 +321,7 @@ export function MediaGrid({ files, onDelete, onRename }: MediaGridProps) {
 												{post.title}
 											</span>
 											<Link
-												href={`/posts/${post.id}/edit`}
+												to={`/posts/${post.id}`}
 												target="_blank"
 												className="shrink-0 text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-200"
 												title="Beitrag bearbeiten"
