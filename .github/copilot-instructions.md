@@ -8,10 +8,11 @@
   - `HashRouter` (react-router 7) und `base: "./"`: läuft in jedem Unterordner ohne Server-Rewrites.
   - Alle Server-Aufrufe laufen über `src/lib/api.ts` → `api.php?action=…`. Nur GET/POST, weil manche Hoster PUT/PATCH/DELETE blockieren.
   - Schreibende Aufrufe senden automatisch den CSRF-Token (`X-CSRF-Token`).
-  - Sitzung/Benutzer über `useAuth()` aus `src/lib/auth.tsx`.
+  - Sitzung/Benutzer über `useAuth()` aus `src/lib/auth.tsx`. Dort auch `branding`, `labels` und `fields` (White-Labeling aus `config.php`).
+  - Bezeichnungen für Beiträge nie fest schreiben, sondern `labels.post` / `labels.posts` / `labels.newPost` verwenden und Sätze so formulieren, dass sie für jedes Genus passen („Meldung gelöscht“, nicht „Diesen Beitrag löschen?“).
 - **Backend** (`server/`): reines PHP ohne Framework und ohne Composer.
   - `api.php` ist der einzige Einstiegspunkt (Router per `action`).
-  - `core/*.php`: `bootstrap` (Config, Fehler, Hilfsfunktionen), `auth`, `posts`, `media`, `deploy` (Webhook), `content` (öffentliche Content-API).
+  - `core/*.php`: `bootstrap` (Config, Fehler, Hilfsfunktionen), `branding` (White-Labeling, Felder), `auth`, `posts`, `media`, `deploy` (Webhook), `content` (öffentliche Content-API).
   - Konfiguration in `config.php` (Vorlage `config.sample.php`), Daten in `data/`, Medien in `uploads/`.
   - Antworten immer `{ success, data, error: { message, details } }`. Fehler als `throw new HttpError('Text', status)`.
 - **Build**: `npm run build` → `dist/` = fertiger Upload-Ordner (Vite-Build + Kopie von `server/` ohne config/Inhalte).

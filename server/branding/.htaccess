@@ -1,0 +1,21 @@
+# Logo, Favicon und eigenes CSS für das White-Labeling (siehe config.php → branding).
+# Updates überschreiben diesen Ordner nicht.
+
+# Hier darf niemals ein Skript ausgeführt werden
+<FilesMatch "\.(php\d?|phtml|phar|pl|py|cgi|sh|htaccess)(\.|$)">
+	<IfModule mod_authz_core.c>
+		Require all denied
+	</IfModule>
+	<IfModule !mod_authz_core.c>
+		Order deny,allow
+		Deny from all
+	</IfModule>
+</FilesMatch>
+
+<IfModule mod_headers.c>
+	Header always set X-Content-Type-Options "nosniff"
+	# SVGs isoliert ausliefern (als <img> eingebunden funktionieren sie trotzdem)
+	<FilesMatch "\.svg$">
+		Header set Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+	</FilesMatch>
+</IfModule>

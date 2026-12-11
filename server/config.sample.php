@@ -8,8 +8,63 @@
 
 return [
 
-	// Name, der oben in der Oberfläche und auf der Login-Seite steht
-	'site_name' => 'Flaty CMS',
+	// ── Aussehen (White-Labeling) ────────────────────────────────────────────
+	// Alles optional. Bilder und CSS am besten in den Ordner „branding/“ legen –
+	// den überschreiben Updates nicht. Statt eines Pfads geht auch eine https://-URL.
+	'branding' => [
+		// Name in Seitenleiste, Login-Seite und Browser-Tab
+		'name' => 'Flaty CMS',
+
+		// Logo (SVG, PNG, JPG, WebP), z. B. 'branding/logo.svg'
+		'logo' => '',
+		// Name neben dem Logo anzeigen? (false, wenn der Name schon im Logo steht)
+		'show_name' => true,
+
+		// Icon im Browser-Tab (ICO, PNG, SVG), z. B. 'branding/favicon.png'
+		'favicon' => '',
+
+		// Hauptfarbe für Buttons und Navigation als Hex-Wert, z. B. '#2f6f3e'.
+		// Die Schriftfarbe darauf (hell/dunkel) wird automatisch passend gewählt.
+		'primary_color' => '',
+
+		// Optional eigenes CSS für alles Weitere, z. B. 'branding/custom.css'
+		'custom_css' => '',
+
+		// Link „Website ansehen“ in der Seitenleiste
+		'website_url' => '',
+
+		// Text unter dem Namen auf der Login-Seite
+		'welcome' => '',
+
+		// Ansprechpartner, erscheint in der Seitenleiste und auf der Login-Seite.
+		// Alle Angaben optional; ganz weglassen = kein Hilfe-Kasten.
+		// 'support' => [
+		// 	'name'  => 'Deine Agentur',
+		// 	'email' => 'hilfe@agentur.de',
+		// 	'phone' => '+49 40 123456',
+		// 	'url'   => 'https://agentur.de/hilfe',
+		// ],
+
+		// Bezeichnungen, z. B. „Meldung“ / „Meldungen“ / „Neue Meldung“ oder
+		// „Termin“ / „Termine“ / „Neuer Termin“. Erscheint in Navigation, Überschriften und Meldungen.
+		'labels' => [
+			'post' => 'Beitrag',
+			'posts' => 'Beiträge',
+			'new_post' => 'Neuer Beitrag',
+		],
+	],
+
+	// ── Felder im Bearbeitungsformular ───────────────────────────────────────
+	// false blendet ein Feld aus. Titel, Inhalt und Status sind immer sichtbar.
+	// Ausgeblendete Felder behalten vorhandene Werte und bleiben in der Content-API.
+	'fields' => [
+		'slug' => true,            // Adresse (wird sonst automatisch aus dem Titel erzeugt)
+		'date' => true,            // Datum auf der Website
+		'tags' => true,
+		'featured_image' => true,  // Titelbild
+		'seo' => true,             // Meta-Titel, Meta-Description, Keywords
+		'og' => true,              // Social-Media-Vorschau (Open Graph)
+	],
 
 	// ── Benutzer ─────────────────────────────────────────────────────────────
 	// Benutzername => Passwort und Anzeigename.

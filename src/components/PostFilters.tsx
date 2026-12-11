@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { Search, X, LayoutGrid, LayoutList, Plus } from "lucide-react";
+import { useAuth } from "@/lib/auth";
 
 interface PostFiltersProps {
 	availableTags: string[];
@@ -25,6 +26,7 @@ export function PostFilters({
 	onViewModeChange,
 	postCount,
 }: PostFiltersProps) {
+	const { labels, fields } = useAuth();
 	const [searchParams, setSearchParams] = useSearchParams();
 
 	const [search, setSearch] = useState(searchParams.get("search") || "");
@@ -89,9 +91,9 @@ export function PostFilters({
 		<div className="space-y-4">
 			<div className="flex items-center justify-between">
 				<div>
-					<h1 className="text-3xl font-bold">Beiträge</h1>
+					<h1 className="text-3xl font-bold">{labels.posts}</h1>
 					<p className="text-sm text-muted-foreground mt-1">
-						{postCount} {postCount === 1 ? "Beitrag" : "Beiträge"} gefunden
+						{postCount} {postCount === 1 ? labels.post : labels.posts} gefunden
 					</p>
 				</div>
 				<div className="flex items-center gap-2">
@@ -114,7 +116,7 @@ export function PostFilters({
 					<Button asChild size="sm" className="ml-2">
 						<Link to="/posts/new">
 							<Plus className="h-4 w-4 mr-2" />
-							Neuer Beitrag
+							{labels.newPost}
 						</Link>
 					</Button>
 				</div>
@@ -128,7 +130,7 @@ export function PostFilters({
 						<Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
 						<Input
 							id="search"
-							placeholder="Beiträge durchsuchen…"
+							placeholder={`${labels.posts} durchsuchen…`}
 							value={search}
 							onChange={(e) => setSearch(e.target.value)}
 							className="pl-8"
@@ -152,7 +154,7 @@ export function PostFilters({
 				</div>
 
 				{/* Tag Filter */}
-				<div className="space-y-2">
+				{fields.tags && availableTags.length > 0 && <div className="space-y-2">
 					<Label htmlFor="tags">Tag</Label>
 					<Select value={selectedTag} onValueChange={handleTagChange}>
 						<SelectTrigger id="tags">
@@ -167,7 +169,7 @@ export function PostFilters({
 							))}
 						</SelectContent>
 					</Select>
-				</div>
+				</div>}
 
 				{/* Sort */}
 				<div className="space-y-2">

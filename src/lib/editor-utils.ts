@@ -19,10 +19,10 @@ export function calculateReadingTime(wordCount: number): number {
 /**
  * Format reading time for display
  * @param minutes Reading time in minutes
- * @returns Formatted string (e.g., "5 min read")
+ * @returns Formatted string (e.g., "ca. 5 Min. Lesezeit")
  */
 export function formatReadingTime(minutes: number): string {
-	return `${minutes} min read`;
+	return `ca. ${minutes} Min. Lesezeit`;
 }
 
 /**

@@ -1,18 +1,18 @@
-import { FileText } from "lucide-react";
 import { useAuth } from "@/lib/auth";
+import { BrandMark } from "./BrandMark";
 import { SidebarNavLinks } from "./SidebarNavLinks";
 import { LogoutButton } from "./LogoutButton";
 import { DeployButton } from "./DeployButton";
+import { SupportInfo } from "./SupportInfo";
 
 export function Sidebar() {
-	const { user, siteName, version } = useAuth();
+	const { user, version } = useAuth();
 
 	return (
 		<aside className="flex h-screen w-60 shrink-0 flex-col border-r bg-white">
-			{/* Logo */}
-			<div className="flex h-14 items-center gap-2.5 border-b px-5">
-				<FileText className="h-5 w-5 shrink-0" />
-				<span className="truncate text-base font-semibold">{siteName}</span>
+			{/* Logo / Name */}
+			<div className="flex h-14 items-center border-b px-5">
+				<BrandMark />
 			</div>
 
 			{/* Navigation */}
@@ -25,11 +25,16 @@ export function Sidebar() {
 				<DeployButton />
 			</div>
 
+			{/* Ansprechpartner */}
+			<SupportInfo title="Fragen? Melde dich gern:" className="border-t px-4 py-3" />
+
 			{/* Benutzer + Logout */}
 			<div className="border-t px-4 py-3 space-y-2">
-				<p className="truncate text-xs font-medium text-muted-foreground px-1">
+				<p
+					className="truncate text-xs font-medium text-muted-foreground px-1"
+					title={version ? `Flaty CMS v${version}` : undefined}
+				>
 					{user?.name}
-					{version && <span className="font-normal opacity-60"> · v{version}</span>}
 				</p>
 				<LogoutButton className="w-full justify-start" />
 			</div>

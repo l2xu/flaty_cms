@@ -18,7 +18,7 @@ export function PostEditPage() {
 		api<Post>("post", { query: { id } })
 			.then((data) => !cancelled && setPost(data))
 			.catch((error) => {
-				toast.error(errorMessage(error, "Beitrag konnte nicht geladen werden"));
+				toast.error(errorMessage(error, "Konnte nicht geladen werden"));
 				navigate("/", { replace: true });
 			});
 		return () => {

@@ -20,6 +20,7 @@ if (PHP_VERSION_ID < 80000) {
 }
 
 require __DIR__ . '/core/bootstrap.php';
+require __DIR__ . '/core/branding.php';
 require __DIR__ . '/core/auth.php';
 require __DIR__ . '/core/posts.php';
 require __DIR__ . '/core/media.php';

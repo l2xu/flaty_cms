@@ -56,7 +56,7 @@ function trigger_deploy(array $user): array
 	$payload = $hook['body'] ?? [
 		'event' => 'deploy',
 		'source' => 'flaty-cms',
-		'site' => (string) config('site_name'),
+		'site' => site_name(),
 		'timestamp' => now_iso(),
 		'triggeredBy' => $user['name'],
 		'publishedPosts' => count($posts),

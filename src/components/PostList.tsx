@@ -15,6 +15,7 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import { formatDate, statusLabel } from "@/lib/format";
+import { useAuth } from "@/lib/auth";
 
 interface PostListProps {
 	posts: Post[];
@@ -24,35 +25,38 @@ interface PostListProps {
 }
 
 export function PostList({ posts, viewMode, onChanged }: PostListProps) {
+	const { labels } = useAuth();
+
 	const handleDelete = async (id: string) => {
-		if (!confirm("Diesen Beitrag wirklich löschen?")) {
+		const title = posts.find((p) => p.id === id)?.title ?? "";
+		if (!confirm(`${labels.post} „${title}“ wirklich löschen?`)) {
 			return;
 		}
 		try {
 			await api("post-delete", { query: { id }, post: true });
-			toast.success("Beitrag gelöscht");
+			toast.success(`${labels.post} gelöscht`);
 			onChanged();
 		} catch (error) {
-			toast.error(errorMessage(error, "Beitrag konnte nicht gelöscht werden"));
+			toast.error(errorMessage(error, `${labels.post} konnte nicht gelöscht werden`));
 		}
 	};
 
 	const handlePublish = async (id: string) => {
 		try {
 			await api("post-save", { query: { id }, body: { status: "published" } });
-			toast.success("Beitrag veröffentlicht");
+			toast.success(`${labels.post} veröffentlicht`);
 			onChanged();
 		} catch (error) {
-			toast.error(errorMessage(error, "Beitrag konnte nicht veröffentlicht werden"));
+			toast.error(errorMessage(error, `${labels.post} konnte nicht veröffentlicht werden`));
 		}
 	};
 
 	if (posts.length === 0) {
 		return (
 			<div className="flex flex-col items-center justify-center py-12 text-center">
-				<p className="text-muted-foreground mb-4">Keine Beiträge gefunden</p>
+				<p className="text-muted-foreground mb-4">Keine {labels.posts} gefunden</p>
 				<Button asChild>
-					<Link to="/posts/new">Ersten Beitrag schreiben</Link>
+					<Link to="/posts/new">{labels.newPost}</Link>
 				</Button>
 			</div>
 		);

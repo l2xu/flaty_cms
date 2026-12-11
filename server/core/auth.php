@@ -140,8 +140,10 @@ function session_payload(?array $user): array
 	return [
 		'user' => $user ? public_user($user) : null,
 		'csrf' => $user ? csrf_token() : null,
-		'siteName' => (string) config('site_name'),
 		'version' => FLATY_VERSION,
+		'branding' => branding_payload(),
+		'labels' => labels_payload(),
+		'fields' => fields_payload(),
 	];
 }
 

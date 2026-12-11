@@ -76,8 +76,8 @@ export function Editor({
 			{/* Stats Footer */}
 			{showStats && (
 				<div className="border-t border-gray-200 dark:border-gray-800 px-4 py-2 text-xs text-muted-foreground flex gap-4">
-					<span>{stats.words} words</span>
-					<span>{stats.characters} characters</span>
+					<span>{stats.words.toLocaleString("de-DE")} {stats.words === 1 ? "Wort" : "Wörter"}</span>
+					<span>{stats.characters.toLocaleString("de-DE")} Zeichen</span>
 					<span>{formatReadingTime(stats.readingTime)}</span>
 				</div>
 			)}

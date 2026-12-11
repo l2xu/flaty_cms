@@ -1,5 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, errorMessage, onUnauthorized, setCsrfToken } from "@/lib/api";
+import {
+	applyBranding,
+	DEFAULT_BRANDING,
+	DEFAULT_FIELDS,
+	DEFAULT_LABELS,
+	type Branding,
+	type Fields,
+	type Labels,
+} from "@/lib/branding";
 
 export interface SessionUser {
 	username: string;
@@ -9,14 +18,27 @@ export interface SessionUser {
 interface SessionData {
 	user: SessionUser | null;
 	csrf: string | null;
-	siteName: string;
 	version: string;
+	branding: Branding;
+	labels: Labels;
+	fields: Fields;
 }
+
+const FALLBACK_SESSION: SessionData = {
+	user: null,
+	csrf: null,
+	version: "",
+	branding: DEFAULT_BRANDING,
+	labels: DEFAULT_LABELS,
+	fields: DEFAULT_FIELDS,
+};
 
 interface AuthContextValue {
 	user: SessionUser | null;
-	siteName: string;
 	version: string;
+	branding: Branding;
+	labels: Labels;
+	fields: Fields;
 	loading: boolean;
 	/** z. B. „config.php fehlt“ – wird auf der Login-Seite angezeigt */
 	setupError: string | null;
@@ -34,7 +56,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 	const apply = useCallback((data: SessionData) => {
 		setCsrfToken(data.csrf);
 		setSession(data);
-		if (data.siteName) document.title = data.siteName;
+		applyBranding(data.branding);
 	}, []);
 
 	useEffect(() => {
@@ -42,7 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 			.then(apply)
 			.catch((error) => {
 				setSetupError(errorMessage(error, "Server nicht erreichbar"));
-				setSession({ user: null, csrf: null, siteName: "Flaty CMS", version: "" });
+				setSession(FALLBACK_SESSION);
 			})
 			.finally(() => setLoading(false));
 	}, [apply]);
@@ -77,8 +99,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 		<AuthContext.Provider
 			value={{
 				user: session?.user ?? null,
-				siteName: session?.siteName ?? "Flaty CMS",
 				version: session?.version ?? "",
+				branding: session?.branding ?? DEFAULT_BRANDING,
+				labels: session?.labels ?? DEFAULT_LABELS,
+				fields: session?.fields ?? DEFAULT_FIELDS,
 				loading,
 				setupError,
 				login,

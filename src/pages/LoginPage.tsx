@@ -1,15 +1,19 @@
 import { LoginForm } from "@/components/LoginForm";
+import { BrandMark } from "@/components/BrandMark";
+import { SupportInfo } from "@/components/SupportInfo";
 import { useAuth } from "@/lib/auth";
 
 export function LoginPage() {
-	const { siteName, setupError } = useAuth();
+	const { branding, setupError } = useAuth();
 
 	return (
 		<div className="flex min-h-screen items-center justify-center bg-gray-50 px-4 py-12 sm:px-6 lg:px-8">
 			<div className="w-full max-w-md space-y-8">
-				<div className="text-center">
-					<h1 className="text-3xl font-bold tracking-tight text-gray-900">{siteName}</h1>
-					<p className="mt-2 text-sm text-gray-600">Anmelden, um Inhalte zu bearbeiten</p>
+				<div className="flex flex-col items-center text-center">
+					<BrandMark size="lg" />
+					<p className="mt-3 whitespace-pre-line text-sm text-gray-600">
+						{branding.welcome ?? "Anmelden, um Inhalte zu bearbeiten"}
+					</p>
 				</div>
 
 				{setupError && (
@@ -22,6 +26,8 @@ export function LoginPage() {
 				<div className="rounded-lg bg-white px-8 py-10 shadow-md">
 					<LoginForm />
 				</div>
+
+				<SupportInfo title="Zugangsdaten vergessen? Hilfe gibt es hier:" className="px-1" />
 			</div>
 		</div>
 	);

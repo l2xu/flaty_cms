@@ -2,7 +2,7 @@
  * Nach `vite build`: kopiert das PHP-Backend nach dist/, sodass dist/ genau
  * der Ordner ist, der auf den Webhoster hochgeladen wird.
  *
- * Bewusst NICHT kopiert: config.php, Inhalte aus data/ und uploads/ –
+ * Bewusst NICHT kopiert: config.php, Inhalte aus data/, uploads/ und branding/ –
  * ein Update überschreibt so nie Zugangsdaten oder Beiträge.
  * Zusätzlich entsteht release/flaty-cms-<version>.zip (falls `zip` verfügbar ist).
  */
@@ -22,7 +22,7 @@ cpSync(src, dist, {
 	filter: (file) => {
 		const rel = path.relative(src, file).split(path.sep);
 		if (rel[0] === "config.php") return false;
-		if ((rel[0] === "data" || rel[0] === "uploads") && rel.length > 1) {
+		if (["data", "uploads", "branding"].includes(rel[0]) && rel.length > 1) {
 			return rel.length === 2 && keepInData.has(rel[1]);
 		}
 		return true;
@@ -30,6 +30,7 @@ cpSync(src, dist, {
 });
 mkdirSync(path.join(dist, "data"), { recursive: true });
 mkdirSync(path.join(dist, "uploads"), { recursive: true });
+mkdirSync(path.join(dist, "branding"), { recursive: true });
 
 console.log(`✓ PHP-Backend nach dist/ kopiert (Flaty CMS ${version})`);
 

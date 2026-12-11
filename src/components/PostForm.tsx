@@ -50,7 +50,10 @@ const AUTOSAVE_INTERVAL_MS = 30000;
 
 export function PostForm({ post }: PostFormProps) {
 	const navigate = useNavigate();
-	const { user } = useAuth();
+	const { user, labels, fields } = useAuth();
+	const showSeoSection = fields.seo || fields.og;
+	const seoSectionTitle =
+		fields.seo && fields.og ? "SEO & Social Media" : fields.seo ? "SEO" : "Social Media";
 	const isEditMode = !!post;
 	const [isSubmitting, setIsSubmitting] = useState(false);
 	const [isAutoSaving, setIsAutoSaving] = useState(false);
@@ -165,12 +168,12 @@ export function PostForm({ post }: PostFormProps) {
 				body: values,
 			});
 			applySaved(values, saved);
-			toast.success(isEditMode ? "Beitrag gespeichert" : "Beitrag angelegt");
+			toast.success(isEditMode ? `${labels.post} gespeichert` : `${labels.post} angelegt`);
 			if (!isEditMode) {
 				navigate(`/posts/${saved.id}`, { replace: true });
 			}
 		} catch (error) {
-			toast.error(errorMessage(error, "Beitrag konnte nicht gespeichert werden"));
+			toast.error(errorMessage(error, `${labels.post} konnte nicht gespeichert werden`));
 		} finally {
 			setIsSubmitting(false);
 		}
@@ -179,15 +182,15 @@ export function PostForm({ post }: PostFormProps) {
 	// Delete post
 	const handleDelete = async () => {
 		if (!isEditMode) return;
-		if (!confirm("Diesen Beitrag wirklich löschen?")) return;
+		if (!confirm(`${labels.post} „${form.getValues("title")}“ wirklich löschen?`)) return;
 		setIsSubmitting(true);
 		try {
 			await api("post-delete", { query: { id: post.id }, post: true });
 			setHasUnsavedChanges(false);
-			toast.success("Beitrag gelöscht");
+			toast.success(`${labels.post} gelöscht`);
 			navigate("/");
 		} catch (error) {
-			toast.error(errorMessage(error, "Beitrag konnte nicht gelöscht werden"));
+			toast.error(errorMessage(error, `${labels.post} konnte nicht gelöscht werden`));
 		} finally {
 			setIsSubmitting(false);
 		}
@@ -215,7 +218,7 @@ export function PostForm({ post }: PostFormProps) {
 						</Button>
 						<div>
 							<h1 className="text-3xl font-bold">
-								{isEditMode ? "Beitrag bearbeiten" : "Neuer Beitrag"}
+								{isEditMode ? `${labels.post} bearbeiten` : labels.newPost}
 							</h1>
 							{isEditMode && (
 								<p className="text-sm text-muted-foreground mt-1">
@@ -288,11 +291,11 @@ export function PostForm({ post }: PostFormProps) {
 								/>
 
 								{/* Slug */}
-								<FormField
+								{fields.slug && <FormField
 									control={form.control}
 									name="slug"
 									render={({ field }) => (
-										<FormItem>
+										<FormItem className="md:col-span-2">
 											<FormLabel>Slug (URL)</FormLabel>
 											<FormControl>
 												<Input
@@ -310,13 +313,13 @@ export function PostForm({ post }: PostFormProps) {
 											</FormControl>
 											<FormDescription>
 												{isEditMode && post?.status === "published"
-													? "Achtung: Eine Änderung ändert die Adresse des Beitrags."
+													? "Achtung: Eine Änderung ändert die Adresse auf der Website – alte Links funktionieren dann nicht mehr."
 													: "Teil der Adresse auf der Website"}
 											</FormDescription>
 											<FormMessage />
 										</FormItem>
 									)}
-								/>
+								/>}
 
 								{/* Author */}
 								{/* <FormField
@@ -359,8 +362,26 @@ export function PostForm({ post }: PostFormProps) {
 									)}
 								/>
 
+								{/* Publication Date */}
+								{fields.date && <FormField
+									control={form.control}
+									name="date"
+									render={({ field }) => (
+										<FormItem>
+											<FormLabel>Datum</FormLabel>
+											<FormControl>
+												<Input type="date" {...field} />
+											</FormControl>
+											<FormDescription>
+												Datum, das auf der Website angezeigt wird
+											</FormDescription>
+											<FormMessage />
+										</FormItem>
+									)}
+								/>}
+
 								{/* Tags */}
-								<FormField
+								{fields.tags && <FormField
 									control={form.control}
 									name="tags"
 									render={({ field }) => (
@@ -386,10 +407,10 @@ export function PostForm({ post }: PostFormProps) {
 											<FormMessage />
 										</FormItem>
 									)}
-								/>
+								/>}
 
 								{/* Featured Image */}
-								<FormField
+								{fields.featuredImage && <FormField
 									control={form.control}
 									name="featuredImage"
 									render={({ field }) => (
@@ -455,12 +476,12 @@ export function PostForm({ post }: PostFormProps) {
 												</div>
 											</FormControl>
 											<FormDescription>
-												Wird als Vorschaubild des Beitrags verwendet
+												Wird z. B. in Übersichten als Vorschaubild verwendet
 											</FormDescription>
 											<FormMessage />
 										</FormItem>
 									)}
-								/>
+								/>}
 							</div>
 
 							{/* Excerpt */}
@@ -500,7 +521,7 @@ export function PostForm({ post }: PostFormProps) {
 									<Editor
 										content={field.value}
 										onChange={field.onChange}
-										placeholder="Beitrag schreiben…"
+										placeholder="Hier schreiben…"
 									/>
 								</FormControl>
 								<FormMessage />
@@ -509,8 +530,8 @@ export function PostForm({ post }: PostFormProps) {
 					/>
 				</div>
 
-				{/* ── SEO & Meta ──────────────────────────────────────── */}
-				<div className="border rounded-lg">
+				{/* ── SEO & Social Media ──────────────────────────────── */}
+				{showSeoSection && <div className="border rounded-lg">
 					<button
 						type="button"
 						className="w-full flex items-center justify-between px-4 py-3 text-left hover:bg-muted/50 transition-colors rounded-lg"
@@ -518,7 +539,7 @@ export function PostForm({ post }: PostFormProps) {
 					>
 						<div className="flex items-center gap-2">
 							<Search className="h-4 w-4 text-muted-foreground" />
-							<span className="font-semibold">SEO &amp; Meta</span>
+							<span className="font-semibold">{seoSectionTitle}</span>
 						</div>
 						{seoOpen ? (
 							<ChevronUp className="h-4 w-4 text-muted-foreground" />
@@ -529,24 +550,7 @@ export function PostForm({ post }: PostFormProps) {
 
 					{seoOpen && (
 						<div className="px-4 pb-6 pt-2 space-y-6 border-t">
-							{/* Publication Date */}
-							<FormField
-								control={form.control}
-								name="date"
-								render={({ field }) => (
-									<FormItem>
-										<FormLabel>Veröffentlichungsdatum</FormLabel>
-										<FormControl>
-											<Input type="date" {...field} />
-										</FormControl>
-										<FormDescription>
-											Datum, das auf der Website angezeigt wird
-										</FormDescription>
-										<FormMessage />
-									</FormItem>
-								)}
-							/>
-
+							{fields.seo && <>
 							{/* Meta Tags */}
 							<div>
 								<h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
@@ -563,7 +567,7 @@ export function PostForm({ post }: PostFormProps) {
 											<FormLabel>Meta-Titel</FormLabel>
 											<FormControl>
 												<Input
-													placeholder="SEO-Titel (Standard: Beitragstitel)"
+													placeholder="SEO-Titel (Standard: Titel)"
 													{...field}
 												/>
 											</FormControl>
@@ -627,6 +631,9 @@ export function PostForm({ post }: PostFormProps) {
 								/>
 							</div>
 
+							</>}
+
+							{fields.og && <>
 							{/* Open Graph */}
 							<div className="pt-2">
 								<h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
@@ -748,9 +755,10 @@ export function PostForm({ post }: PostFormProps) {
 									)}
 								/>
 							</div>
+							</>}
 						</div>
 					)}
-				</div>
+				</div>}
 			</form>
 
 			{/* Media Selector for Featured Image */}

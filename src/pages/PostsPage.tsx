@@ -19,7 +19,7 @@ export function PostsPage() {
 		try {
 			setPosts(await api<Post[]>("posts"));
 		} catch (error) {
-			toast.error(errorMessage(error, "Beiträge konnten nicht geladen werden"));
+			toast.error(errorMessage(error, "Liste konnte nicht geladen werden"));
 			setPosts([]);
 		}
 	}, []);

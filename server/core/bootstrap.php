@@ -69,7 +69,9 @@ function config(?string $key = null)
 		}
 
 		$defaults = [
-			'site_name' => 'Flaty CMS',
+			'site_name' => '',
+			'branding' => [],
+			'fields' => [],
 			'users' => [],
 			'session_hours' => 8,
 			'content_api_key' => '',

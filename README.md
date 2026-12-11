@@ -49,12 +49,13 @@ cms/
 ├── config.php            ← deine Einstellungen (wird nie überschrieben)
 ├── data/                 ← Beiträge, Sitzungen, Protokolle (per .htaccess gesperrt)
 │   └── posts/<id>.json
-└── uploads/              ← Bilder & PDFs (öffentlich, damit die Website sie laden kann)
+├── uploads/              ← Bilder & PDFs (öffentlich, damit die Website sie laden kann)
+└── branding/             ← Logo, Favicon, eigenes CSS (optional, siehe „Aussehen anpassen“)
 ```
 
 ### Updates einspielen
 
-Neue Version hochladen und alles überschreiben. Das Release enthält **keine** `config.php` und keine Inhalte in `data/` oder `uploads/`, deshalb gehen dabei weder Zugangsdaten noch Beiträge verloren.
+Neue Version hochladen und alles überschreiben. Das Release enthält **keine** `config.php` und keine Inhalte in `data/`, `uploads/` oder `branding/`, deshalb gehen dabei weder Zugangsdaten noch Beiträge oder Logos verloren.
 
 ---
 
@@ -64,6 +65,8 @@ Alle Optionen sind in [`server/config.sample.php`](server/config.sample.php) kom
 
 | Option | Bedeutung |
 |---|---|
+| `branding` | Name, Logo, Farbe, Texte und Ansprechpartner, siehe [Aussehen anpassen](#aussehen-anpassen-white-labeling). |
+| `fields` | Felder im Formular ausblenden, z. B. SEO oder Tags. |
 | `users` | `'benutzername' => ['password' => '…', 'name' => 'Anzeigename']`. Das Passwort darf im Klartext stehen oder als Hash von `password_hash()`. Wird ein Passwort geändert, wird der Benutzer sofort überall abgemeldet. |
 | `webhook.url` | Wird beim Klick auf „Website aktualisieren“ aufgerufen. |
 | `webhook.secret` | Optional. Signiert die Anfrage, Header `X-Flaty-Signature: sha256=<HMAC>`. |
@@ -71,6 +74,58 @@ Alle Optionen sind in [`server/config.sample.php`](server/config.sample.php) kom
 | `content_api_key` | Schlüssel für die Content-API. Leer = API deaktiviert. |
 | `data_dir` | Speicherort der Beiträge. Am sichersten außerhalb des Web-Verzeichnisses, z. B. `dirname(__DIR__) . '/cms-data'`. |
 | `max_upload_mb`, `image_max_width`, `image_quality` | Upload-Grenze und Bildverarbeitung. |
+
+---
+
+## Aussehen anpassen (White-Labeling)
+
+Damit sich das CMS für Kundinnen und Kunden wie „ihr eigenes“ anfühlt, lässt sich in `config.php` fast alles Sichtbare anpassen. Alles ist optional.
+
+```php
+'branding' => [
+    'name'          => 'Gärtnerei Müller',
+    'logo'          => 'branding/logo.svg',
+    'show_name'     => false,                 // Name steht schon im Logo
+    'favicon'       => 'branding/favicon.png',
+    'primary_color' => '#2f6f3e',
+    'website_url'   => 'https://gaertnerei-mueller.de',
+    'welcome'       => 'Hier pflegst du die Neuigkeiten für gaertnerei-mueller.de',
+    'support'       => ['name' => 'Agentur Beispiel', 'email' => 'hilfe@agentur.de', 'phone' => '+49 40 123456'],
+    'labels'        => ['post' => 'Meldung', 'posts' => 'Meldungen', 'new_post' => 'Neue Meldung'],
+],
+'fields' => ['seo' => false, 'og' => false],
+```
+
+| Option | Wirkung |
+|---|---|
+| `name` | Name in Seitenleiste, Login-Seite, Browser-Tab und im Webhook (`site`). Ersetzt das ältere `site_name`, das weiterhin funktioniert. |
+| `logo`, `show_name` | Logo oben links und auf der Login-Seite. Mit `show_name => false` erscheint nur das Logo. |
+| `favicon` | Icon im Browser-Tab. |
+| `primary_color` | Farbe von Buttons und aktiver Navigation (Hex, z. B. `#2f6f3e`). Die Schrift darauf wird automatisch hell oder dunkel, damit sie lesbar bleibt. |
+| `custom_css` | Eigene CSS-Datei, wird zuletzt geladen und kann alles überschreiben, z. B. `:root { --radius: 0; }`. |
+| `website_url` | Link „Website ansehen“ in der Seitenleiste. |
+| `welcome` | Text auf der Login-Seite. |
+| `support` | Ansprechpartner (`name`, `email`, `phone`, `url`) in der Seitenleiste und auf der Login-Seite. |
+| `labels` | Bezeichnungen statt „Beitrag“/„Beiträge“/„Neuer Beitrag“. `new_post` ist ein eigenes Feld, weil der Artikel wechselt (Neuer Beitrag, Neue Meldung, Neues Projekt). |
+
+**Dateien** für Logo, Favicon und CSS in den Ordner `branding/` im CMS-Verzeichnis legen (z. B. per Plesk-Dateimanager). Erlaubt sind für Bilder SVG, PNG, JPG, WebP und GIF (Favicon zusätzlich ICO), für `custom_css` nur `.css`. Statt eines Pfads geht auch eine `https://`-Adresse. Nach dem Austausch einer Datei lädt der Browser die neue Version automatisch.
+
+Ungültige Angaben (falsche Farbe, Datei nicht gefunden) legen das CMS nicht lahm: Sie werden ignoriert und im PHP-Fehlerlog vermerkt.
+
+### Felder ausblenden
+
+Viele Redaktionen brauchen nicht alle Felder. Mit `fields` werden sie im Formular ausgeblendet:
+
+| Feld | Inhalt |
+|---|---|
+| `slug` | Adresse auf der Website. Ausgeblendet wird sie weiter automatisch aus dem Titel erzeugt. |
+| `date` | Datum, das auf der Website angezeigt wird |
+| `tags` | Tags (blendet auch den Tag-Filter in der Liste aus) |
+| `featured_image` | Titelbild |
+| `seo` | Meta-Titel, Meta-Description, Keywords |
+| `og` | Social-Media-Vorschau (Open Graph) |
+
+Titel, Inhalt und Status sind immer sichtbar. Ausgeblendete Felder behalten vorhandene Werte und werden weiter über die Content-API ausgeliefert.
 
 ---
 

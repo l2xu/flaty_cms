@@ -302,16 +302,15 @@ export function MediaGrid({ files, onDelete, onRename }: MediaGridProps) {
 						{usageLoading ? (
 							<div className="flex items-center gap-2 text-sm text-muted-foreground">
 								<Loader2 className="h-4 w-4 animate-spin" />
-								<span>Prüfe Verwendung in Beiträgen…</span>
+								<span>Prüfe, wo die Datei verwendet wird…</span>
 							</div>
 						) : usagePosts.length > 0 ? (
 							<div className="rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-900/50 dark:bg-amber-950/20 p-4 space-y-3">
 								<div className="flex items-start gap-2">
 									<AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-500 mt-0.5 shrink-0" />
 									<p className="text-sm font-medium text-amber-800 dark:text-amber-400">
-										Wird in {usagePosts.length}{" "}
-										{usagePosts.length === 1 ? "Beitrag" : "Beiträgen"}{" "}
-										verwendet
+										Wird an {usagePosts.length === 1 ? "einer Stelle" : `${usagePosts.length} Stellen`}{" "}
+										verwendet:
 									</p>
 								</div>
 								<ul className="space-y-1.5 ml-6">
@@ -324,7 +323,7 @@ export function MediaGrid({ files, onDelete, onRename }: MediaGridProps) {
 												to={`/posts/${post.id}`}
 												target="_blank"
 												className="shrink-0 text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-200"
-												title="Beitrag bearbeiten"
+												title="Bearbeiten"
 											>
 												<ExternalLink className="h-3.5 w-3.5" />
 											</Link>
@@ -332,8 +331,7 @@ export function MediaGrid({ files, onDelete, onRename }: MediaGridProps) {
 									))}
 								</ul>
 								<p className="text-xs text-amber-700 dark:text-amber-400 ml-6">
-									Das Bild wird beim Löschen automatisch aus diesen Beiträgen
-									entfernt.
+									Beim Löschen wird die Datei dort automatisch entfernt.
 								</p>
 							</div>
 						) : (
