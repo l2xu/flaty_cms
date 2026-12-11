@@ -31,10 +31,10 @@ export function MediaPage() {
 	];
 
 	return (
-		<div className="container mx-auto py-8 px-4">
+		<div className="container mx-auto px-4 py-4 md:py-8">
 			<div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-8">
 				<div>
-					<h1 className="text-3xl font-bold mb-2">Medien</h1>
+					<h1 className="text-2xl md:text-3xl font-bold mb-2">Medien</h1>
 					<p className="text-muted-foreground">Bilder und Dokumente verwalten</p>
 				</div>
 				<MediaUpload maxFiles={10} onUploadComplete={loadFiles}>
@@ -45,14 +45,14 @@ export function MediaPage() {
 				</MediaUpload>
 			</div>
 
-			<div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+			<div className="grid grid-cols-3 gap-2 sm:gap-4 mb-6 sm:mb-8">
 				{stats.map((stat) => (
-					<div key={stat.label} className="border rounded-lg p-4">
+					<div key={stat.label} className="border rounded-lg p-3 sm:p-4">
 						<div className="flex items-center gap-2 mb-2">
-							<ImageIcon className="h-4 w-4 text-muted-foreground" />
-							<span className="text-sm font-medium text-muted-foreground">{stat.label}</span>
+							<ImageIcon className="hidden sm:block h-4 w-4 text-muted-foreground" />
+							<span className="text-xs sm:text-sm font-medium text-muted-foreground">{stat.label}</span>
 						</div>
-						<p className="text-2xl font-bold">{stat.value}</p>
+						<p className="text-xl sm:text-2xl font-bold">{stat.value}</p>
 					</div>
 				))}
 			</div>

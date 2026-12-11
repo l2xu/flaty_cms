@@ -29,14 +29,34 @@ export function PostList({ posts, viewMode, onChanged }: PostListProps) {
 	const { labels } = useAuth();
 	const { announce } = useDeploy();
 
+	// Löschen = in den Papierkorb; Veröffentlichtes nur nach Rückfrage, weil es von der Website verschwindet
 	const handleDelete = async (id: string) => {
-		const title = posts.find((p) => p.id === id)?.title ?? "";
-		if (!confirm(`${labels.post} „${title}“ wirklich löschen?`)) {
+		const post = posts.find((p) => p.id === id);
+		const title = post?.title ?? "";
+		if (
+			post?.status === "published" &&
+			!confirm(`„${title}“ löschen? Der Eintrag verschwindet mit dem nächsten Website-Update von der Website. Im Papierkorb lässt er sich wiederherstellen.`)
+		) {
 			return;
 		}
 		try {
 			const result = await api<{ deploy: AutoDeployResult | null }>("post-delete", { query: { id }, post: true });
-			announce(`${labels.post} gelöscht`, result.deploy);
+			const undo = async () => {
+				try {
+					const restored = await api<{ deploy: AutoDeployResult | null }>("trash-restore", {
+						query: { id },
+						body: { keepStatus: true },
+					});
+					announce(`${labels.post} wiederhergestellt`, restored.deploy);
+					onChanged();
+				} catch (error) {
+					toast.error(errorMessage(error, "Konnte nicht wiederhergestellt werden"));
+				}
+			};
+			announce(`„${title}“ in den Papierkorb gelegt`, result.deploy, {
+				action: { label: "Rückgängig", onClick: undo },
+				duration: 8000,
+			});
 			onChanged();
 		} catch (error) {
 			toast.error(errorMessage(error, `${labels.post} konnte nicht gelöscht werden`));
@@ -82,9 +102,9 @@ export function PostList({ posts, viewMode, onChanged }: PostListProps) {
 				<TableHeader>
 					<TableRow>
 						<TableHead>Titel</TableHead>
-						<TableHead>Autor</TableHead>
+						<TableHead className="hidden lg:table-cell">Autor</TableHead>
 						<TableHead>Status</TableHead>
-						<TableHead>Erstellt</TableHead>
+						<TableHead className="hidden lg:table-cell">Erstellt</TableHead>
 						<TableHead>Veröffentlicht</TableHead>
 						<TableHead className="text-right">Aktionen</TableHead>
 					</TableRow>
@@ -111,7 +131,7 @@ export function PostList({ posts, viewMode, onChanged }: PostListProps) {
 									)}
 								</div>
 							</TableCell>
-							<TableCell>{post.author}</TableCell>
+							<TableCell className="hidden lg:table-cell">{post.author}</TableCell>
 							<TableCell>
 								<Badge
 									variant={
@@ -121,7 +141,7 @@ export function PostList({ posts, viewMode, onChanged }: PostListProps) {
 									{statusLabel(post.status)}
 								</Badge>
 							</TableCell>
-							<TableCell>{formatDate(post.createdAt)}</TableCell>
+							<TableCell className="hidden lg:table-cell">{formatDate(post.createdAt)}</TableCell>
 							<TableCell>
 								{post.publishedAt ? formatDate(post.publishedAt) : "-"}
 							</TableCell>
@@ -146,7 +166,7 @@ export function PostList({ posts, viewMode, onChanged }: PostListProps) {
 										size="sm"
 										variant="ghost"
 										onClick={() => handleDelete(post.id)}
-										title="Löschen"
+										title="In den Papierkorb"
 									>
 										<Trash2 className="h-4 w-4 text-destructive" />
 									</Button>

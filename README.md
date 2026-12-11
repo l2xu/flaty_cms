@@ -6,6 +6,8 @@ Ein kleines Flat-File-CMS für Blogbeiträge, das auf **ganz normalem Shared Hos
 - Logins stehen in einer einzigen Datei: `config.php`.
 - **„Veröffentlichen“** (oder der Button „Website aktualisieren“) ruft einen Webhook auf. Danach ist die Arbeit des CMS beendet. Auf Wunsch meldet der Build zurück, ob die Website fertig ist.
 - Die Website holt sich die Inhalte beim Bauen über die **Content-API**.
+- Gelöschte Beiträge landen im **Papierkorb**, frühere Stände bleiben als **Versionen** erhalten.
+- Funktioniert auch auf dem **Handy**: Menü zum Aufklappen, Speichern-Leiste unten.
 
 ```
 ┌──────────────┐      „Veröffentlichen“     ┌─────────────────────┐
@@ -50,7 +52,9 @@ cms/
 ├── core/                 PHP-Code (per .htaccess gesperrt)
 ├── config.php            ← deine Einstellungen (wird nie überschrieben)
 ├── data/                 ← Beiträge, Sitzungen, Protokolle (per .htaccess gesperrt)
-│   └── posts/<id>.json
+│   ├── posts/<id>.json
+│   ├── versions/<id>/    frühere Stände je Beitrag
+│   └── trash/<id>.json   Papierkorb
 ├── uploads/              ← Bilder & PDFs (öffentlich, damit die Website sie laden kann)
 └── branding/             ← Logo, Favicon, eigenes CSS (optional, siehe „Aussehen anpassen“)
 ```
@@ -77,6 +81,26 @@ Alle Optionen sind in [`server/config.sample.php`](server/config.sample.php) kom
 | `content_api_key` | Schlüssel für die Content-API. Leer = API deaktiviert. |
 | `data_dir` | Speicherort der Beiträge. Am sichersten außerhalb des Web-Verzeichnisses, z. B. `dirname(__DIR__) . '/cms-data'`. |
 | `max_upload_mb`, `image_max_width`, `image_quality` | Upload-Grenze und Bildverarbeitung. |
+| `trash_days` | Tage, nach denen Beiträge im Papierkorb endgültig gelöscht werden (Standard 30, `0` = nie). |
+| `max_versions` | Wie viele frühere Stände je Beitrag aufgehoben werden (Standard 30, `0` = keine Versionen). |
+
+---
+
+## Schreiben
+
+- **„/“ tippen** öffnet ein Menü für Überschriften, Listen, Bilder, Button, Hinweisbox, Zitat, YouTube-Video und Trennlinie.
+- **Bilder** einfach in den Editor ziehen oder einfügen (Strg/⌘+V). Sie werden hochgeladen, verkleinert und als WebP gespeichert. Ein Klick aufs Bild zeigt die **Bildbeschreibung (Alt-Text)**. Fehlt sie, ist das Bild gestrichelt markiert.
+- **Strg/⌘+S** speichert, **Strg/⌘+K** setzt einen Link.
+- **Entwürfe speichern sich selbst**, sobald man kurz aufhört zu tippen. Veröffentlichte Beiträge speichern sich nicht selbst, damit nichts Halbfertiges auf die Website kommt.
+- Zusätzlich hält der Browser eine **Sicherungskopie**. Bricht die Verbindung ab oder wird der Tab geschlossen, bietet das Formular beim nächsten Öffnen an, den Text wiederherzustellen.
+- **Tags** werden beim Tippen aus den vorhandenen vorgeschlagen, so entstehen keine doppelten Schreibweisen.
+- Unter „SEO & Social Media“ zeigt eine **Vorschau**, wie der Beitrag bei Google und beim Teilen aussieht, mit Hinweis auf die passende Textlänge.
+
+### Papierkorb und Versionen
+
+- **Löschen** legt einen Beitrag in den Papierkorb. Direkt danach lässt es sich mit „Rückgängig“ ungeschehen machen, später über die Seite **Papierkorb**. Wiederhergestellt wird als Entwurf, damit nichts ungewollt wieder online geht.
+- Liegt ein Beitrag länger als `trash_days` im Papierkorb, wird er endgültig gelöscht, zusammen mit seinen Versionen.
+- **Versionen** (Uhr-Symbol im Formular): Beim Veröffentlichen, Zurückziehen und Wechsel der bearbeitenden Person wird der bisherige Stand immer aufgehoben, beim Schreiben höchstens alle 10 Minuten. „Diesen Stand übernehmen“ lädt eine Version ins Formular. Gespeichert wird erst danach, und der Stand davor bleibt ebenfalls als Version erhalten.
 
 ---
 
@@ -159,7 +183,7 @@ Antwort (gekürzt):
       {
         "id": "…", "title": "…", "slug": "mein-beitrag", "status": "published",
         "content": "<p>HTML aus dem Editor … <img src=\"https://deine-domain.de/cms/uploads/…webp\"></p>",
-        "featuredImage": "https://deine-domain.de/cms/uploads/…webp",
+        "featuredImage": "https://deine-domain.de/cms/uploads/…webp", "featuredImageAlt": "…",
         "tags": [], "date": "2026-02-21", "publishedAt": "…", "updatedAt": "…",
         "metaTitle": "…", "metaDescription": "…", "keywords": [], "ogTitle": "…", "ogDescription": "…", "ogImage": "…"
       }
@@ -170,13 +194,21 @@ Antwort (gekürzt):
 }
 ```
 
-Bild-URLs sind absolut. Der Build kann sie direkt verlinken oder herunterladen und mit der Website ausliefern.
+Bild-URLs sind absolut. Der Build kann sie direkt verlinken oder herunterladen und mit der Website ausliefern. Leere Felder fehlen in der Antwort, z. B. `featuredImageAlt`, wenn keine Bildbeschreibung eingetragen ist.
+
+Besondere Elemente im `content`, die die Website gestalten sollte:
+
+| HTML | Element |
+|---|---|
+| `<a class="btn" href="…">` | Button |
+| `<div class="callout">…</div>` | Hinweisbox |
+| `<div data-youtube-video><iframe src="https://www.youtube-nocookie.com/embed/…"></iframe></div>` | YouTube-Video (ohne Cookies bis zum Abspielen) |
 
 ### 2. Webhook
 
 Das CMS ruft den Webhook auf, wenn jemand
 
-- einen Eintrag **veröffentlicht**, Änderungen an einem veröffentlichten Eintrag übernimmt („Änderungen veröffentlichen“), ihn **zurückzieht** oder einen veröffentlichten Eintrag **löscht** (abschaltbar mit `'deploy_on_publish' => false`),
+- einen Eintrag **veröffentlicht**, Änderungen an einem veröffentlichten Eintrag übernimmt („Änderungen veröffentlichen“), ihn **zurückzieht**, einen veröffentlichten Eintrag in den **Papierkorb** legt oder ihn mit „Rückgängig“ zurückholt (abschaltbar mit `'deploy_on_publish' => false`),
 - oder in der Seitenleiste auf **„Website aktualisieren“** klickt.
 
 Entwürfe lösen nichts aus, sie betreffen die Website nicht. Zwischen zwei Aufrufen liegen mindestens 20 Sekunden; was in dieser Zeit veröffentlicht wird, holt die Oberfläche danach automatisch nach.

@@ -89,19 +89,6 @@ function store_post(array $post): void
 	write_json_file(post_file($post['id']), drop_empty_metadata($post));
 }
 
-/** Löscht einen Beitrag und gibt ihn zurück (z. B. um zu prüfen, ob er online war). */
-function delete_post(string $id): array
-{
-	$post = require_post($id);
-	if (!@unlink(post_file($id))) {
-		throw new HttpError('Beitrag konnte nicht gelöscht werden.', 500);
-	}
-	if (is_published($post)) {
-		mark_content_changed();
-	}
-	return $post;
-}
-
 function is_published(?array $post): bool
 {
 	return is_array($post) && ($post['status'] ?? '') === 'published';
@@ -143,6 +130,7 @@ function validate_post_input(array $input, bool $isNew): array
 		'author' => [false, 100],
 		'excerpt' => [false, 500],
 		'featuredImage' => [false, 500],
+		'featuredImageAlt' => [false, 300],
 		'date' => [false, 30],
 		'metaTitle' => [false, 70],
 		'metaDescription' => [false, 160],
@@ -229,6 +217,7 @@ function create_post(array $input, array $user): array
 		'id' => $id,
 		'createdAt' => $now,
 		'updatedAt' => $now,
+		'updatedBy' => $user['name'],
 	]);
 
 	$post['slug'] = unique_slug(slugify(($data['slug'] ?? '') !== '' ? $data['slug'] : $data['title']), $id);
@@ -243,7 +232,7 @@ function create_post(array $input, array $user): array
 	return $post;
 }
 
-function update_post(string $id, array $input): array
+function update_post(string $id, array $input, ?array $user = null, bool $forceVersion = false): array
 {
 	$existing = require_post($id);
 	$data = validate_post_input($input, false);
@@ -254,6 +243,9 @@ function update_post(string $id, array $input): array
 		'createdAt' => $existing['createdAt'] ?? $now,
 		'updatedAt' => $now,
 	]);
+	if ($user !== null) {
+		$post['updatedBy'] = $user['name'];
+	}
 
 	// Slug bleibt stabil, solange er nicht ausdrücklich geändert wird –
 	// sonst würden sich veröffentlichte URLs bei jeder Titeländerung verschieben.
@@ -268,12 +260,13 @@ function update_post(string $id, array $input): array
 	}
 
 	// Leere optionale Felder entfernen, damit die JSON-Dateien sauber bleiben
-	foreach (['excerpt', 'featuredImage', 'date', 'metaTitle', 'metaDescription', 'ogTitle', 'ogDescription', 'ogImage'] as $field) {
+	foreach (['excerpt', 'featuredImage', 'featuredImageAlt', 'date', 'metaTitle', 'metaDescription', 'ogTitle', 'ogDescription', 'ogImage'] as $field) {
 		if (isset($post[$field]) && $post[$field] === '') {
 			unset($post[$field]);
 		}
 	}
 
+	remember_version($existing, $post, $user, $forceVersion);
 	store_post($post);
 	// Entwürfe betreffen die Website nicht – nur veröffentlichte (oder gerade zurückgezogene) Beiträge
 	if (is_published($existing) || is_published($post)) {

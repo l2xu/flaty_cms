@@ -86,6 +86,8 @@ function config(?string $key = null)
 			'image_max_width' => 1500,
 			'image_quality' => 85,
 			'webhook' => [],
+			'trash_days' => 30,
+			'max_versions' => 30,
 		];
 		$config = array_replace($defaults, $loaded);
 		$config['webhook'] = array_replace([

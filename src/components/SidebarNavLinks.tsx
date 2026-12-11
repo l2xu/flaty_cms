@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from "react-router";
-import { ExternalLink, FileText, ImageIcon } from "lucide-react";
+import { ExternalLink, FileText, ImageIcon, Trash2 } from "lucide-react";
 import { useAuth } from "@/lib/auth";
 import { cn } from "@/lib/utils";
 
@@ -13,6 +13,7 @@ export function SidebarNavLinks() {
 	const navItems = [
 		{ to: "/", label: labels.posts, icon: FileText, end: false },
 		{ to: "/media", label: "Medien", icon: ImageIcon, end: true },
+		{ to: "/trash", label: "Papierkorb", icon: Trash2, end: true },
 	];
 
 	return (
@@ -23,8 +24,8 @@ export function SidebarNavLinks() {
 					to={to}
 					end={end}
 					className={({ isActive }) => {
-						// Die Liste bleibt auch beim Anlegen und Bearbeiten markiert (/posts/…), nur nicht unter /media
-						const active = to === "/" ? !pathname.startsWith("/media") : isActive;
+						// Die Liste bleibt auch beim Anlegen und Bearbeiten markiert (/posts/…)
+						const active = to === "/" ? pathname === "/" || pathname.startsWith("/posts") : isActive;
 						return cn(itemClass, active ? "bg-primary text-primary-foreground" : inactiveClass);
 					}}
 				>

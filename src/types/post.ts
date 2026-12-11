@@ -43,6 +43,12 @@ export interface Post {
 	/** Path to featured/header image */
 	featuredImage?: string;
 
+	/** Alternativtext des Titelbilds (für Screenreader und Suchmaschinen) */
+	featuredImageAlt?: string;
+
+	/** Name der Person, die zuletzt gespeichert hat */
+	updatedBy?: string;
+
 	/** Array of tags for categorization */
 	tags?: string[];
 
@@ -69,6 +75,45 @@ export interface Post {
 
 	/** Custom metadata fields */
 	metadata?: Record<string, any>;
+}
+
+/** Eintrag in der Versionsliste (ohne Inhalt) */
+export interface PostVersionSummary {
+	id: string;
+	savedAt: string;
+	savedBy: string;
+	status: PostStatus;
+	title: string;
+	words: number;
+}
+
+/** Eine gesicherte Version mit Inhalt */
+export interface PostVersion {
+	id: string;
+	createdAt: string;
+	savedAt: string;
+	savedBy: string;
+	post: Partial<Post>;
+}
+
+/** Eintrag im Papierkorb */
+export interface TrashItem {
+	id: string;
+	title: string;
+	slug: string;
+	status: PostStatus;
+	excerpt: string;
+	featuredImage: string;
+	updatedAt: string;
+	deletedAt: string;
+	deletedBy: string;
+	/** Wann der Eintrag automatisch endgültig gelöscht wird (null = nie) */
+	purgeAt: string | null;
+}
+
+export interface TagCount {
+	name: string;
+	count: number;
 }
 
 /**

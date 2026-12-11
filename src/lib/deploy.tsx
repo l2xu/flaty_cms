@@ -12,7 +12,7 @@ import {
 	useState,
 	type ReactNode,
 } from "react";
-import { toast } from "sonner";
+import { toast, type ExternalToast } from "sonner";
 import { api, ApiError, CONTENT_CHANGED_EVENT, errorMessage } from "@/lib/api";
 
 /**
@@ -69,7 +69,8 @@ interface DeployContextValue {
 	/** „Website aktualisieren“ */
 	deployNow: () => Promise<void>;
 	/** Erfolgsmeldung nach Veröffentlichen/Zurückziehen/Löschen, inkl. Hinweis zum Website-Update */
-	announce: (headline: string, result: AutoDeployResult | null | undefined) => void;
+	/** Meldung nach einer Änderung; extra z. B. für einen „Rückgängig“-Knopf */
+	announce: (headline: string, result: AutoDeployResult | null | undefined, extra?: ExternalToast) => void;
 }
 
 const DeployContext = createContext<DeployContextValue | null>(null);
@@ -137,27 +138,29 @@ export function DeployProvider({ children }: { children: ReactNode }) {
 	}, [refresh]);
 
 	const announce = useCallback(
-		(headline: string, result: AutoDeployResult | null | undefined) => {
+		(headline: string, result: AutoDeployResult | null | undefined, extra?: ExternalToast) => {
 			switch (result?.status) {
 				case "started":
-					toast.success(headline, { description: "Die Website wird jetzt aktualisiert." });
+					toast.success(headline, { description: "Die Website wird jetzt aktualisiert.", ...extra });
 					break;
 				case "cooldown":
-					toast.success(headline, { description: "Die Website wird in wenigen Sekunden aktualisiert." });
+					toast.success(headline, { description: "Die Website wird in wenigen Sekunden aktualisiert.", ...extra });
 					scheduleRetry(result.retryAfter ?? 20);
 					break;
 				case "failed":
 					toast.warning(headline, {
 						description: `Die Website konnte nicht aktualisiert werden: ${result.message ?? "unbekannter Fehler"}`,
+						...extra,
 					});
 					break;
 				case "disabled":
 					toast.success(headline, {
 						description: "Wird mit dem nächsten Klick auf „Website aktualisieren“ übernommen.",
+						...extra,
 					});
 					break;
 				default:
-					toast.success(headline);
+					toast.success(headline, extra);
 			}
 			refresh();
 		},

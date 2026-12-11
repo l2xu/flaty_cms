@@ -77,12 +77,12 @@ export function ButtonNodeView({
 				</a>
 
 				{/* Hover actions */}
-				<span className="inline-flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+				<span className="inline-flex gap-0.5 opacity-0 group-hover:opacity-100 pointer-coarse:opacity-100 transition-opacity">
 					<button
 						type="button"
 						onClick={openEdit}
 						className="p-0.5 rounded text-muted-foreground hover:text-foreground hover:bg-muted"
-						title="Edit button"
+						title="Button bearbeiten"
 					>
 						<Pencil className="h-3 w-3" />
 					</button>
@@ -90,7 +90,7 @@ export function ButtonNodeView({
 						type="button"
 						onClick={handleDelete}
 						className="p-0.5 rounded text-muted-foreground hover:text-destructive hover:bg-destructive/10"
-						title="Remove button"
+						title="Button entfernen"
 					>
 						<Trash2 className="h-3 w-3" />
 					</button>
@@ -101,22 +101,22 @@ export function ButtonNodeView({
 			<Dialog open={editOpen} onOpenChange={setEditOpen}>
 				<DialogContent>
 					<DialogHeader>
-						<DialogTitle>Edit Button</DialogTitle>
+						<DialogTitle>Button bearbeiten</DialogTitle>
 					</DialogHeader>
 
 					<div className="flex flex-col gap-4">
 						<div className="flex flex-col gap-1.5">
-							<Label htmlFor="btn-label">Label</Label>
+							<Label htmlFor="btn-label">Beschriftung</Label>
 							<Input
 								id="btn-label"
 								value={label}
 								onChange={(e) => setLabel(e.target.value)}
-								placeholder="Click here"
+								placeholder="Mehr erfahren"
 							/>
 						</div>
 
 						<div className="flex flex-col gap-1.5">
-							<Label htmlFor="btn-href">URL</Label>
+							<Label htmlFor="btn-href">Link-Adresse</Label>
 							<Input
 								id="btn-href"
 								value={href}
@@ -127,23 +127,23 @@ export function ButtonNodeView({
 						</div>
 
 						<div className="flex flex-col gap-1.5">
-							<Label>Target</Label>
+							<Label>Öffnen in</Label>
 							<Select value={target} onValueChange={setTarget}>
 								<SelectTrigger>
 									<SelectValue />
 								</SelectTrigger>
 								<SelectContent>
-									<SelectItem value="_self">Same window (_self)</SelectItem>
-									<SelectItem value="_blank">New tab (_blank)</SelectItem>
+									<SelectItem value="_self">im selben Fenster</SelectItem>
+									<SelectItem value="_blank">in neuem Tab</SelectItem>
 								</SelectContent>
 							</Select>
 						</div>
 
 						<div className="flex justify-end gap-2 pt-2">
 							<Button variant="outline" onClick={() => setEditOpen(false)}>
-								Cancel
+								Abbrechen
 							</Button>
-							<Button onClick={handleSave}>Save</Button>
+							<Button onClick={handleSave}>Übernehmen</Button>
 						</div>
 					</div>
 				</DialogContent>

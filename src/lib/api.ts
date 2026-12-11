@@ -90,7 +90,7 @@ export async function api<T>(action: string, options: ApiOptions = {}): Promise<
 		throw new ApiError(json?.error?.message ?? `Fehler (HTTP ${response.status})`, response.status, json?.error?.details);
 	}
 
-	if (isPost && (action.startsWith("post-") || action.startsWith("media-"))) {
+	if (isPost && /^(post|media|trash)-/.test(action)) {
 		window.dispatchEvent(new Event(CONTENT_CHANGED_EVENT));
 	}
 

@@ -146,4 +146,14 @@ return [
 	// Bilder werden auf diese Breite verkleinert und als WebP gespeichert
 	'image_max_width' => 1500,
 	'image_quality'   => 85,
+
+	// ── Papierkorb & Versionen ───────────────────────────────────────────────
+	// Gelöschte Beiträge landen im Papierkorb und werden nach so vielen Tagen
+	// endgültig entfernt (0 = erst, wenn jemand den Papierkorb leert)
+	'trash_days' => 30,
+
+	// Frühere Stände je Beitrag, die sich wiederherstellen lassen (0 = aus).
+	// Beim Schreiben wird höchstens alle 10 Minuten ein Stand gesichert,
+	// beim Veröffentlichen und Zurückziehen immer.
+	'max_versions' => 30,
 ];

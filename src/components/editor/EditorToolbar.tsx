@@ -1,28 +1,16 @@
 /**
- * EditorToolbar Component
- * Notion-like toolbar for text formatting
+ * Werkzeugleiste des Editors. Auf dem Handy eine Zeile zum Wischen,
+ * am Desktop mehrzeilig. Dialoge öffnet der Editor (EditorDialogs).
  */
 
-
 import type { Editor } from "@tiptap/react";
-import { useState } from "react";
+import { useEditorState } from "@tiptap/react";
 import { Button } from "@/components/ui/button";
-import {
-	Dialog,
-	DialogContent,
-	DialogDescription,
-	DialogHeader,
-	DialogTitle,
-} from "@/components/ui/dialog";
-import { MediaUpload, type UploadedFileData } from "@/components/MediaUpload";
-import { MediaSelector } from "@/components/MediaSelector";
-import type { MediaFile } from "@/types/media";
+import type { EditorDialog } from "./EditorDialogs";
 import {
 	Bold,
 	Italic,
 	Strikethrough,
-	Code,
-	Heading1,
 	Heading2,
 	Heading3,
 	List,
@@ -36,343 +24,130 @@ import {
 	Library,
 	MousePointerClick,
 	Info,
+	Youtube,
 } from "lucide-react";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-	Select,
-	SelectContent,
-	SelectItem,
-	SelectTrigger,
-	SelectValue,
-} from "@/components/ui/select";
 
 interface EditorToolbarProps {
 	editor: Editor | null;
+	onOpenDialog: (dialog: EditorDialog) => void;
 }
 
-export function EditorToolbar({ editor }: EditorToolbarProps) {
-	const [imageDialogOpen, setImageDialogOpen] = useState(false);
-	const [librarySelectorOpen, setLibrarySelectorOpen] = useState(false);
-	const [buttonDialogOpen, setButtonDialogOpen] = useState(false);
+const mod = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Strg+";
 
-	// Button insert form state
-	const [btnLabel, setBtnLabel] = useState("Click here");
-	const [btnHref, setBtnHref] = useState("");
-	const [btnTarget, setBtnTarget] = useState("_self");
+const NOTHING_ACTIVE = {
+	bold: false,
+	italic: false,
+	strike: false,
+	h2: false,
+	h3: false,
+	bullet: false,
+	ordered: false,
+	quote: false,
+	link: false,
+	callout: false,
+	canUndo: false,
+	canRedo: false,
+};
 
-	if (!editor) {
-		return null;
-	}
+export function EditorToolbar({ editor, onOpenDialog }: EditorToolbarProps) {
+	// Nur neu zeichnen, wenn sich ein angezeigter Zustand ändert
+	const selected = useEditorState({
+		editor,
+		selector: ({ editor: e }) => ({
+			bold: e?.isActive("bold") ?? false,
+			italic: e?.isActive("italic") ?? false,
+			strike: e?.isActive("strike") ?? false,
+			h2: e?.isActive("heading", { level: 2 }) ?? false,
+			h3: e?.isActive("heading", { level: 3 }) ?? false,
+			bullet: e?.isActive("bulletList") ?? false,
+			ordered: e?.isActive("orderedList") ?? false,
+			quote: e?.isActive("blockquote") ?? false,
+			link: e?.isActive("link") ?? false,
+			callout: e?.isActive("callout") ?? false,
+			canUndo: e?.can().undo() ?? false,
+			canRedo: e?.can().redo() ?? false,
+		}),
+	});
 
-	const openButtonDialog = () => {
-		// Reset form to defaults each time
-		setBtnLabel("Click here");
-		setBtnHref("");
-		setBtnTarget("_self");
-		setButtonDialogOpen(true);
-	};
+	// Bis zur ersten Änderung im Editor liefert useEditorState noch nichts
+	const state = selected ?? NOTHING_ACTIVE;
 
-	const insertButton = () => {
-		if (!btnHref) return;
-		editor
-			.chain()
-			.focus()
-			.insertContent({
-				type: "customButton",
-				attrs: {
-					label: btnLabel || "Click here",
-					href: btnHref,
-					target: btnTarget,
-				},
-			})
-			.run();
-		setButtonDialogOpen(false);
-	};
-
-	const addLink = () => {
-		const url = window.prompt("Enter URL:");
-		if (url) {
-			editor.chain().focus().setLink({ href: url }).run();
-		}
-	};
-
-	const handleImageUpload = (file: UploadedFileData) => {
-		// Insert the uploaded image into the editor
-		editor.chain().focus().setImage({ src: file.url }).run();
-		// Close the dialog
-		setImageDialogOpen(false);
-	};
-
-	const handleMediaSelect = (file: MediaFile) => {
-		// Insert the selected media into the editor
-		if (file.isImage) {
-			editor.chain().focus().setImage({ src: file.url }).run();
-		}
-	};
+	// Platz freihalten, bis der Editor bereit ist, damit nichts springt
+	if (!editor) return <div className="h-12 border-b" aria-hidden />;
+	const chain = () => editor.chain().focus();
 
 	return (
-		<>
-			<div className="border-b border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-950 sticky top-0 z-10">
-				<div className="flex flex-wrap gap-1 p-2">
-					{/* Text Formatting */}
-					<div className="flex gap-1 pr-2 border-r border-gray-200 dark:border-gray-800">
-						<ToolbarButton
-							onClick={() => editor.chain().focus().toggleBold().run()}
-							isActive={editor.isActive("bold")}
-							title="Bold (Cmd+B)"
-						>
-							<Bold className="h-4 w-4" />
-						</ToolbarButton>
+		<div className="sticky top-0 z-10 border-b bg-white">
+			<div className="flex gap-1 overflow-x-auto p-1.5 [scrollbar-width:none] md:flex-wrap md:overflow-visible md:p-2">
+				<Group>
+					<ToolbarButton onClick={() => chain().toggleBold().run()} isActive={state.bold} title={`Fett (${mod}B)`}>
+						<Bold className="h-4 w-4" />
+					</ToolbarButton>
+					<ToolbarButton onClick={() => chain().toggleItalic().run()} isActive={state.italic} title={`Kursiv (${mod}I)`}>
+						<Italic className="h-4 w-4" />
+					</ToolbarButton>
+					<ToolbarButton onClick={() => chain().toggleStrike().run()} isActive={state.strike} title="Durchgestrichen">
+						<Strikethrough className="h-4 w-4" />
+					</ToolbarButton>
+					<ToolbarButton onClick={() => onOpenDialog("link")} isActive={state.link} title={`Link (${mod}K)`}>
+						<LinkIcon className="h-4 w-4" />
+					</ToolbarButton>
+				</Group>
 
-						<ToolbarButton
-							onClick={() => editor.chain().focus().toggleItalic().run()}
-							isActive={editor.isActive("italic")}
-							title="Italic (Cmd+I)"
-						>
-							<Italic className="h-4 w-4" />
-						</ToolbarButton>
+				<Group>
+					<ToolbarButton onClick={() => chain().toggleHeading({ level: 2 }).run()} isActive={state.h2} title="Überschrift">
+						<Heading2 className="h-4 w-4" />
+					</ToolbarButton>
+					<ToolbarButton onClick={() => chain().toggleHeading({ level: 3 }).run()} isActive={state.h3} title="Kleine Überschrift">
+						<Heading3 className="h-4 w-4" />
+					</ToolbarButton>
+					<ToolbarButton onClick={() => chain().toggleBulletList().run()} isActive={state.bullet} title="Aufzählung">
+						<List className="h-4 w-4" />
+					</ToolbarButton>
+					<ToolbarButton onClick={() => chain().toggleOrderedList().run()} isActive={state.ordered} title="Nummerierte Liste">
+						<ListOrdered className="h-4 w-4" />
+					</ToolbarButton>
+					<ToolbarButton onClick={() => chain().toggleBlockquote().run()} isActive={state.quote} title="Zitat">
+						<Quote className="h-4 w-4" />
+					</ToolbarButton>
+				</Group>
 
-						<ToolbarButton
-							onClick={() => editor.chain().focus().toggleStrike().run()}
-							isActive={editor.isActive("strike")}
-							title="Strikethrough"
-						>
-							<Strikethrough className="h-4 w-4" />
-						</ToolbarButton>
+				<Group>
+					<ToolbarButton onClick={() => onOpenDialog("upload")} title="Bild hochladen">
+						<ImageIcon className="h-4 w-4" />
+					</ToolbarButton>
+					<ToolbarButton onClick={() => onOpenDialog("library")} title="Bild aus der Mediathek">
+						<Library className="h-4 w-4" />
+					</ToolbarButton>
+					<ToolbarButton onClick={() => onOpenDialog("youtube")} title="YouTube-Video einbetten">
+						<Youtube className="h-4 w-4" />
+					</ToolbarButton>
+					<ToolbarButton onClick={() => onOpenDialog("button")} title="Button einfügen">
+						<MousePointerClick className="h-4 w-4" />
+					</ToolbarButton>
+					<ToolbarButton onClick={() => chain().toggleCallout().run()} isActive={state.callout} title="Hinweisbox">
+						<Info className="h-4 w-4" />
+					</ToolbarButton>
+					<ToolbarButton onClick={() => chain().setHorizontalRule().run()} title="Trennlinie">
+						<Minus className="h-4 w-4" />
+					</ToolbarButton>
+				</Group>
 
-						<ToolbarButton
-							onClick={() => editor.chain().focus().toggleCode().run()}
-							isActive={editor.isActive("code")}
-							title="Inline Code"
-						>
-							<Code className="h-4 w-4" />
-						</ToolbarButton>
-					</div>
-
-					{/* Headings */}
-					<div className="flex gap-1 pr-2 border-r border-gray-200 dark:border-gray-800">
-						<ToolbarButton
-							onClick={() =>
-								editor.chain().focus().toggleHeading({ level: 1 }).run()
-							}
-							isActive={editor.isActive("heading", { level: 1 })}
-							title="Heading 1"
-						>
-							<Heading1 className="h-4 w-4" />
-						</ToolbarButton>
-
-						<ToolbarButton
-							onClick={() =>
-								editor.chain().focus().toggleHeading({ level: 2 }).run()
-							}
-							isActive={editor.isActive("heading", { level: 2 })}
-							title="Heading 2"
-						>
-							<Heading2 className="h-4 w-4" />
-						</ToolbarButton>
-
-						<ToolbarButton
-							onClick={() =>
-								editor.chain().focus().toggleHeading({ level: 3 }).run()
-							}
-							isActive={editor.isActive("heading", { level: 3 })}
-							title="Heading 3"
-						>
-							<Heading3 className="h-4 w-4" />
-						</ToolbarButton>
-					</div>
-
-					{/* Lists */}
-					<div className="flex gap-1 pr-2 border-r border-gray-200 dark:border-gray-800">
-						<ToolbarButton
-							onClick={() => editor.chain().focus().toggleBulletList().run()}
-							isActive={editor.isActive("bulletList")}
-							title="Bullet List"
-						>
-							<List className="h-4 w-4" />
-						</ToolbarButton>
-
-						<ToolbarButton
-							onClick={() => editor.chain().focus().toggleOrderedList().run()}
-							isActive={editor.isActive("orderedList")}
-							title="Numbered List"
-						>
-							<ListOrdered className="h-4 w-4" />
-						</ToolbarButton>
-					</div>
-
-					{/* Insert */}
-					<div className="flex gap-1 pr-2 border-r border-gray-200 dark:border-gray-800">
-						<ToolbarButton
-							onClick={() => editor.chain().focus().toggleBlockquote().run()}
-							isActive={editor.isActive("blockquote")}
-							title="Quote"
-						>
-							<Quote className="h-4 w-4" />
-						</ToolbarButton>
-
-						<ToolbarButton
-							onClick={() => editor.chain().focus().setHorizontalRule().run()}
-							isActive={false}
-							title="Divider"
-						>
-							<Minus className="h-4 w-4" />
-						</ToolbarButton>
-
-						<ToolbarButton
-							onClick={addLink}
-							isActive={editor.isActive("link")}
-							title="Add Link"
-						>
-							<LinkIcon className="h-4 w-4" />
-						</ToolbarButton>
-
-						<ToolbarButton
-							onClick={() => setImageDialogOpen(true)}
-							isActive={false}
-							title="Upload Image"
-						>
-							<ImageIcon className="h-4 w-4" />
-						</ToolbarButton>
-
-						<ToolbarButton
-							onClick={() => setLibrarySelectorOpen(true)}
-							isActive={false}
-							title="Insert from Library"
-						>
-							<Library className="h-4 w-4" />
-						</ToolbarButton>
-					</div>
-
-					{/* Custom Elements */}
-					<div className="flex gap-1 pr-2 border-r border-gray-200 dark:border-gray-800">
-						<ToolbarButton
-							onClick={openButtonDialog}
-							isActive={editor.isActive("customButton")}
-							title="Insert Button / CTA"
-						>
-							<MousePointerClick className="h-4 w-4" />
-						</ToolbarButton>
-
-						<ToolbarButton
-							onClick={() => editor.chain().focus().toggleCallout().run()}
-							isActive={editor.isActive("callout")}
-							title="Callout Box (Cmd+Shift+C)"
-						>
-							<Info className="h-4 w-4" />
-						</ToolbarButton>
-					</div>
-
-					{/* History */}
-					<div className="flex gap-1">
-						<ToolbarButton
-							onClick={() => editor.chain().focus().undo().run()}
-							disabled={!editor.can().undo()}
-							title="Undo (Cmd+Z)"
-						>
-							<Undo className="h-4 w-4" />
-						</ToolbarButton>
-
-						<ToolbarButton
-							onClick={() => editor.chain().focus().redo().run()}
-							disabled={!editor.can().redo()}
-							title="Redo (Cmd+Shift+Z)"
-						>
-							<Redo className="h-4 w-4" />
-						</ToolbarButton>
-					</div>
-				</div>
+				<Group last>
+					<ToolbarButton onClick={() => chain().undo().run()} disabled={!state.canUndo} title={`Rückgängig (${mod}Z)`}>
+						<Undo className="h-4 w-4" />
+					</ToolbarButton>
+					<ToolbarButton onClick={() => chain().redo().run()} disabled={!state.canRedo} title={`Wiederholen (${mod}⇧Z)`}>
+						<Redo className="h-4 w-4" />
+					</ToolbarButton>
+				</Group>
 			</div>
-
-			{/* Image Upload Dialog */}
-			<Dialog open={imageDialogOpen} onOpenChange={setImageDialogOpen}>
-				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>Upload Image</DialogTitle>
-						<DialogDescription>
-							Upload an image to insert into your post. Supported formats: JPG,
-							PNG, WebP, GIF, SVG (max 10MB)
-						</DialogDescription>
-					</DialogHeader>
-					<MediaUpload
-						onUploadComplete={handleImageUpload}
-						autoUpload={true}
-						showUploadButton={false}
-						maxFiles={1}
-					/>
-				</DialogContent>
-			</Dialog>
-
-			{/* Media Library Selector */}
-			<MediaSelector
-				open={librarySelectorOpen}
-				onOpenChange={setLibrarySelectorOpen}
-				onSelect={handleMediaSelect}
-				filter="images"
-			/>
-
-			{/* Insert Button Dialog */}
-			<Dialog open={buttonDialogOpen} onOpenChange={setButtonDialogOpen}>
-				<DialogContent>
-					<DialogHeader>
-						<DialogTitle>Insert Button</DialogTitle>
-						<DialogDescription>
-							Adds a styled CTA link button to your post content.
-						</DialogDescription>
-					</DialogHeader>
-
-					<div className="flex flex-col gap-4">
-						<div className="flex flex-col gap-1.5">
-							<Label htmlFor="insert-btn-label">Label</Label>
-							<Input
-								id="insert-btn-label"
-								value={btnLabel}
-								onChange={(e) => setBtnLabel(e.target.value)}
-								placeholder="Click here"
-							/>
-						</div>
-
-						<div className="flex flex-col gap-1.5">
-							<Label htmlFor="insert-btn-href">URL</Label>
-							<Input
-								id="insert-btn-href"
-								value={btnHref}
-								onChange={(e) => setBtnHref(e.target.value)}
-								placeholder="https://example.com"
-								type="url"
-							/>
-						</div>
-
-						<div className="flex flex-col gap-1.5">
-							<Label>Target</Label>
-							<Select value={btnTarget} onValueChange={setBtnTarget}>
-								<SelectTrigger>
-									<SelectValue />
-								</SelectTrigger>
-								<SelectContent>
-									<SelectItem value="_self">Same window (_self)</SelectItem>
-									<SelectItem value="_blank">New tab (_blank)</SelectItem>
-								</SelectContent>
-							</Select>
-						</div>
-
-						<div className="flex justify-end gap-2 pt-2">
-							<Button
-								variant="outline"
-								onClick={() => setButtonDialogOpen(false)}
-							>
-								Cancel
-							</Button>
-							<Button onClick={insertButton} disabled={!btnHref}>
-								Insert Button
-							</Button>
-						</div>
-					</div>
-				</DialogContent>
-			</Dialog>
-		</>
+		</div>
 	);
+}
+
+function Group({ children, last = false }: { children: React.ReactNode; last?: boolean }) {
+	return <div className={`flex shrink-0 gap-0.5 ${last ? "" : "border-r pr-1"}`}>{children}</div>;
 }
 
 interface ToolbarButtonProps {
@@ -380,16 +155,10 @@ interface ToolbarButtonProps {
 	onClick?: () => void;
 	isActive?: boolean;
 	disabled?: boolean;
-	title?: string;
+	title: string;
 }
 
-function ToolbarButton({
-	children,
-	onClick,
-	isActive = false,
-	disabled = false,
-	title,
-}: ToolbarButtonProps) {
+function ToolbarButton({ children, onClick, isActive = false, disabled = false, title }: ToolbarButtonProps) {
 	return (
 		<Button
 			type="button"
@@ -398,7 +167,9 @@ function ToolbarButton({
 			onClick={onClick}
 			disabled={disabled}
 			title={title}
-			className="h-8 w-8 p-0"
+			aria-label={title}
+			aria-pressed={isActive}
+			className="h-9 w-9 shrink-0 p-0 md:h-8 md:w-8"
 		>
 			{children}
 		</Button>

@@ -71,7 +71,10 @@ function published_posts(): array
 		$db = (string) (($b['date'] ?? '') ?: ($b['publishedAt'] ?? ''));
 		return strcmp($db, $da);
 	});
-	return array_map('absolutize_media', $posts);
+	return array_map(function (array $post) {
+		unset($post['updatedBy']); // intern: wer zuletzt gespeichert hat
+		return absolutize_media($post);
+	}, $posts);
 }
 
 function handle_content_api(): void

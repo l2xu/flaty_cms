@@ -89,9 +89,9 @@ export function PostFilters({
 
 	return (
 		<div className="space-y-4">
-			<div className="flex items-center justify-between">
-				<div>
-					<h1 className="text-3xl font-bold">{labels.posts}</h1>
+			<div className="flex items-center justify-between gap-3">
+				<div className="min-w-0">
+					<h1 className="text-2xl font-bold md:text-3xl">{labels.posts}</h1>
 					<p className="text-sm text-muted-foreground mt-1">
 						{postCount} {postCount === 1 ? labels.post : labels.posts} gefunden
 					</p>
@@ -101,7 +101,8 @@ export function PostFilters({
 						variant={viewMode === "grid" ? "default" : "outline"}
 						size="icon"
 						onClick={() => onViewModeChange("grid")}
-						title="Grid-Ansicht"
+						title="Kachel-Ansicht"
+						className="hidden md:inline-flex"
 					>
 						<LayoutGrid className="h-4 w-4" />
 					</Button>
@@ -110,10 +111,11 @@ export function PostFilters({
 						size="icon"
 						onClick={() => onViewModeChange("table")}
 						title="Tabellen-Ansicht"
+						className="hidden md:inline-flex"
 					>
 						<LayoutList className="h-4 w-4" />
 					</Button>
-					<Button asChild size="sm" className="ml-2">
+					<Button asChild size="sm" className="shrink-0 md:ml-2">
 						<Link to="/posts/new">
 							<Plus className="h-4 w-4 mr-2" />
 							{labels.newPost}
@@ -122,9 +124,9 @@ export function PostFilters({
 				</div>
 			</div>
 
-			<div className="flex flex-wrap gap-x-8 gap-y-4">
+			<div className="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:gap-x-8 sm:gap-y-4">
 				{/* Search */}
-				<div className="space-y-2">
+				<div className="col-span-2 space-y-2">
 					<Label htmlFor="search">Suche</Label>
 					<div className="relative">
 						<Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -142,7 +144,7 @@ export function PostFilters({
 				<div className="space-y-2">
 					<Label htmlFor="status">Status</Label>
 					<Select value={status} onValueChange={handleStatusChange}>
-						<SelectTrigger id="status">
+						<SelectTrigger id="status" className="w-full sm:w-auto">
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>
@@ -157,7 +159,7 @@ export function PostFilters({
 				{fields.tags && availableTags.length > 0 && <div className="space-y-2">
 					<Label htmlFor="tags">Tag</Label>
 					<Select value={selectedTag} onValueChange={handleTagChange}>
-						<SelectTrigger id="tags">
+						<SelectTrigger id="tags" className="w-full sm:w-auto">
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>
@@ -175,7 +177,7 @@ export function PostFilters({
 				<div className="space-y-2">
 					<Label htmlFor="sort">Sortierung</Label>
 					<Select value={sort} onValueChange={handleSortChange}>
-						<SelectTrigger id="sort">
+						<SelectTrigger id="sort" className="w-full sm:w-auto">
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>

@@ -268,3 +268,31 @@
 .tiptap-editor a.btn:hover {
 	text-decoration: none;
 }
+
+/* Bilder im Editor: Auswahl sichtbar, fehlende Beschreibung dezent markieren */
+.tiptap-editor img.ProseMirror-selectednode {
+	@apply outline-primary outline-2 outline-offset-2;
+}
+
+.tiptap-editor img:not([alt]),
+.tiptap-editor img[alt=""] {
+	@apply outline-dashed outline-2 outline-offset-2 outline-amber-400;
+}
+
+/* Eingebettete Videos */
+.tiptap-editor div[data-youtube-video] {
+	@apply my-4;
+}
+
+.tiptap-editor div[data-youtube-video] iframe {
+	@apply aspect-video h-auto w-full max-w-[640px] rounded-lg border-0;
+}
+
+.tiptap-editor div[data-youtube-video].ProseMirror-selectednode iframe {
+	@apply outline-primary outline-2 outline-offset-2;
+}
+
+/* „/“-Menü: Platzhalter des Suchbegriffs */
+.tiptap-editor .suggestion {
+	@apply rounded bg-muted px-0.5;
+}

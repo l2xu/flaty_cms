@@ -9,6 +9,7 @@ import Image from "@tiptap/extension-image";
 import Placeholder from "@tiptap/extension-placeholder";
 import CharacterCount from "@tiptap/extension-character-count";
 import Typography from "@tiptap/extension-typography";
+import Youtube from "@tiptap/extension-youtube";
 import { ButtonNode } from "./extensions/ButtonNode";
 import { CalloutNode } from "./extensions/CalloutNode";
 
@@ -61,6 +62,7 @@ export const getExtensions = (placeholder?: string) => {
 
 		// Image extension
 		Image.configure({
+			allowBase64: false,
 			HTMLAttributes: {
 				class: "rounded-lg max-w-full h-auto",
 			},
@@ -68,15 +70,29 @@ export const getExtensions = (placeholder?: string) => {
 
 		// Placeholder text
 		Placeholder.configure({
-			placeholder: placeholder || "Press '/' for commands or start typing...",
+			placeholder: placeholder || "Hier schreiben …",
 			showOnlyWhenEditable: true,
 		}),
 
 		// Character count for stats
 		CharacterCount,
 
-		// Typography improvements (smart quotes, ellipsis, etc.)
-		Typography,
+		// Typografie: deutsche Anführungszeichen „…“, Gedankenstrich, Auslassungspunkte
+		Typography.configure({
+			openDoubleQuote: "„",
+			closeDoubleQuote: "“",
+			openSingleQuote: "‚",
+			closeSingleQuote: "‘",
+		}),
+
+		// YouTube-Videos (datensparsam über youtube-nocookie.com); YouTube-Links beim Einfügen werden eingebettet
+		Youtube.configure({
+			nocookie: true,
+			modestBranding: true,
+			width: 640,
+			height: 360,
+			HTMLAttributes: { class: "video-embed" },
+		}),
 
 		// Custom: CTA Button node
 		ButtonNode,

@@ -16,6 +16,23 @@ export function statusLabel(status: PostStatus) {
 export function formatWhen(iso: string) {
 	const date = new Date(iso);
 	const time = date.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-	if (date.toDateString() === new Date().toDateString()) return time;
-	return `${date.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" })}, ${time}`;
+	const now = new Date();
+	if (date.toDateString() === now.toDateString()) return time;
+	const yesterday = new Date(now);
+	yesterday.setDate(now.getDate() - 1);
+	if (date.toDateString() === yesterday.toDateString()) return `gestern, ${time}`;
+	const day = date.toLocaleDateString("de-DE", {
+		day: "2-digit",
+		month: "2-digit",
+		...(date.getFullYear() !== now.getFullYear() ? { year: "numeric" } : {}),
+	});
+	return `${day}, ${time}`;
+}
+
+/** „in 12 Tagen“ / „morgen“ / „heute“ */
+export function daysUntil(iso: string) {
+	const days = Math.ceil((new Date(iso).getTime() - Date.now()) / 86400000);
+	if (days <= 0) return "heute";
+	if (days === 1) return "morgen";
+	return `in ${days} Tagen`;
 }

@@ -35,7 +35,7 @@ export function PostEditPage() {
 	}
 
 	return (
-		<div className="container mx-auto py-8 px-4">
+		<div className="container mx-auto px-4 py-4 md:py-8">
 			{/* key: Formular beim Wechsel zwischen Beiträgen neu aufbauen */}
 			<PostForm key={post?.id ?? "new"} post={post ?? undefined} />
 		</div>

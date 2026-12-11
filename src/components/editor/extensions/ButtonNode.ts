@@ -18,7 +18,7 @@ export const ButtonNode = Node.create({
 	addAttributes() {
 		return {
 			label: {
-				default: "Click here",
+				default: "Mehr erfahren",
 			},
 			href: {
 				default: "#",
@@ -40,7 +40,7 @@ export const ButtonNode = Node.create({
 				getAttrs: (element) => {
 					const el = element as HTMLAnchorElement;
 					return {
-						label: el.textContent?.trim() || "Click here",
+						label: el.textContent?.trim() || "Mehr erfahren",
 						href: el.getAttribute("href") || "#",
 						target: el.getAttribute("target") || "_self",
 					};

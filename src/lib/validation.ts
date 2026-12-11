@@ -17,6 +17,7 @@ export const createPostSchema = z.object({
 	excerpt: z.string().max(500, "Auszug zu lang (max. 500 Zeichen)").optional(),
 	status: postStatusSchema,
 	featuredImage: z.string().optional(),
+	featuredImageAlt: z.string().max(300, "Alternativtext zu lang (max. 300 Zeichen)").optional(),
 	tags: z.array(z.string()).optional(),
 	date: z.string().optional(),
 	metaTitle: z
@@ -49,6 +50,7 @@ export const updatePostSchema = z.object({
 	excerpt: z.string().max(500).optional(),
 	status: postStatusSchema.optional(),
 	featuredImage: z.string().optional(),
+	featuredImageAlt: z.string().max(300).optional(),
 	tags: z.array(z.string()).optional(),
 	date: z.string().optional(),
 	metaTitle: z.string().max(70).optional(),
@@ -75,6 +77,7 @@ export const postSchema = z.object({
 	updatedAt: z.string(),
 	createdAt: z.string(),
 	featuredImage: z.string().optional(),
+	featuredImageAlt: z.string().max(300).optional(),
 	tags: z.array(z.string()).optional(),
 	date: z.string().optional(),
 	metaTitle: z.string().max(70).optional(),

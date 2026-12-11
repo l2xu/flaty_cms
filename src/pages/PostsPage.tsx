@@ -7,6 +7,7 @@ import { api, errorMessage } from "@/lib/api";
 import { filterPosts, getAllTags, parseFilterParams } from "@/lib/post-filters";
 import { PostFilters } from "@/components/PostFilters";
 import { PostList } from "@/components/PostList";
+import { useMediaQuery } from "@/lib/use-media-query";
 
 export function PostsPage() {
 	const [posts, setPosts] = useState<Post[] | null>(null);
@@ -14,6 +15,9 @@ export function PostsPage() {
 		() => (localStorage.getItem("flaty:viewMode") as "grid" | "table") || "grid",
 	);
 	const [searchParams] = useSearchParams();
+	// Auf schmalen Bildschirmen passt keine Tabelle – dort immer Karten
+	const isWide = useMediaQuery("(min-width: 768px)");
+	const effectiveViewMode = isWide ? viewMode : "grid";
 
 	const loadPosts = useCallback(async () => {
 		try {
@@ -40,7 +44,7 @@ export function PostsPage() {
 	const availableTags = useMemo(() => getAllTags(posts ?? []), [posts]);
 
 	return (
-		<div className="container mx-auto py-8 px-4 space-y-6">
+		<div className="container mx-auto px-4 py-4 md:py-8 space-y-6">
 			<PostFilters
 				availableTags={availableTags}
 				viewMode={viewMode}
@@ -53,7 +57,7 @@ export function PostsPage() {
 					<Loader2 className="h-6 w-6 animate-spin" />
 				</div>
 			) : (
-				<PostList posts={filtered} viewMode={viewMode} onChanged={loadPosts} />
+				<PostList posts={filtered} viewMode={effectiveViewMode} onChanged={loadPosts} />
 			)}
 		</div>
 	);

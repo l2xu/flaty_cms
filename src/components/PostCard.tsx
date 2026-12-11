@@ -28,7 +28,7 @@ export function PostCard({ post }: PostCardProps) {
 			onClick={handleCardClick}
 		>
 			{/* Featured Image */}
-			<div className="aspect-video bg-muted flex items-center justify-center">
+			<div className={`bg-muted flex items-center justify-center ${post.featuredImage ? "aspect-video" : "h-24 md:h-auto md:aspect-video"}`}>
 				{post.featuredImage ? (
 					<img
 						src={post.featuredImage}

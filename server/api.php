@@ -23,6 +23,7 @@ require __DIR__ . '/core/bootstrap.php';
 require __DIR__ . '/core/branding.php';
 require __DIR__ . '/core/auth.php';
 require __DIR__ . '/core/posts.php';
+require __DIR__ . '/core/history.php';
 require __DIR__ . '/core/media.php';
 require __DIR__ . '/core/deploy.php';
 require __DIR__ . '/core/content.php';
@@ -74,7 +75,7 @@ switch ($action) {
 		require_method('POST');
 		$user = require_user();
 		$id = query('id');
-		json_ok($id === '' ? create_post(request_json(), $user) : update_post($id, request_json()), $id === '' ? 201 : 200);
+		json_ok($id === '' ? create_post(request_json(), $user) : update_post($id, request_json(), $user, query('snapshot') === '1'), $id === '' ? 201 : 200);
 		break;
 
 	// Veröffentlichen bzw. Änderungen an einem veröffentlichten Beitrag übernehmen.
@@ -84,7 +85,7 @@ switch ($action) {
 		$user = require_user();
 		$id = query('id');
 		$input = array_merge(request_json(), ['status' => 'published']);
-		$post = $id === '' ? create_post($input, $user) : update_post($id, $input);
+		$post = $id === '' ? create_post($input, $user) : update_post($id, $input, $user, query('snapshot') === '1');
 		json_ok(['post' => $post, 'deploy' => auto_deploy($user)], $id === '' ? 201 : 200);
 		break;
 
@@ -94,16 +95,63 @@ switch ($action) {
 		$user = require_user();
 		$id = query('id');
 		$wasPublished = is_published(require_post($id));
-		$post = update_post($id, array_merge(request_json(), ['status' => 'draft']));
+		$post = update_post($id, array_merge(request_json(), ['status' => 'draft']), $user, query('snapshot') === '1');
 		json_ok(['post' => $post, 'deploy' => $wasPublished ? auto_deploy($user) : null]);
 		break;
 
+	// Löschen = in den Papierkorb legen
 	case 'post-delete':
 		require_method('POST');
 		$user = require_user();
 		$id = query('id');
-		$deleted = delete_post($id);
-		json_ok(['id' => $id, 'deleted' => true, 'deploy' => is_published($deleted) ? auto_deploy($user) : null]);
+		$deleted = trash_post($id, $user);
+		json_ok(['id' => $id, 'trashed' => true, 'deploy' => is_published($deleted) ? auto_deploy($user) : null]);
+		break;
+
+	case 'tags':
+		require_user();
+		json_ok(all_tags());
+		break;
+
+	// ── Versionen ───────────────────────────────────────────────────────────
+	case 'post-versions':
+		require_user();
+		require_post(query('id'));
+		json_ok(list_versions(query('id')));
+		break;
+
+	case 'post-version':
+		require_user();
+		json_ok(find_version(query('id'), query('version')));
+		break;
+
+	// ── Papierkorb ──────────────────────────────────────────────────────────
+	case 'trash':
+		require_user();
+		json_ok(['items' => list_trash(), 'days' => trash_days()]);
+		break;
+
+	// Standard: als Entwurf zurückholen; {"keepStatus": true} stellt den alten Status wieder her
+	// (für „Rückgängig“ direkt nach dem Löschen)
+	case 'trash-restore':
+		require_method('POST');
+		$user = require_user();
+		$body = request_json();
+		$post = restore_post(query('id'), $user, empty($body['keepStatus']));
+		json_ok(['post' => $post, 'deploy' => is_published($post) ? auto_deploy($user) : null]);
+		break;
+
+	case 'trash-delete':
+		require_method('POST');
+		require_user();
+		delete_from_trash(query('id'));
+		json_ok(['deleted' => true]);
+		break;
+
+	case 'trash-empty':
+		require_method('POST');
+		require_user();
+		json_ok(['deleted' => empty_trash()]);
 		break;
 
 	// ── Medien ──────────────────────────────────────────────────────────────
