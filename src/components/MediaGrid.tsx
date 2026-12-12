@@ -26,9 +26,14 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { absoluteUrl, api } from "@/lib/api";
+import { entryPath, typePath } from "@/lib/content-types";
 
+/** Wo eine Datei verwendet wird (Eintrag eines Inhaltstyps) */
 interface PostUsage {
 	id: string;
+	type: string;
+	typeLabel: string;
+	single: boolean;
 	title: string;
 	slug: string;
 	status: string;
@@ -317,10 +322,13 @@ export function MediaGrid({ files, onDelete, onRename }: MediaGridProps) {
 									{usagePosts.map((post) => (
 										<li key={post.id} className="flex items-center gap-1.5">
 											<span className="text-sm text-amber-900 dark:text-amber-300 font-medium truncate flex-1">
-												{post.title}
+												{post.single ? post.typeLabel : post.title}
+												{!post.single && (
+													<span className="ml-1.5 text-xs font-normal opacity-75">({post.typeLabel})</span>
+												)}
 											</span>
 											<Link
-												to={`/posts/${post.id}`}
+												to={post.single ? typePath(post.type) : entryPath(post.type, post.id)}
 												target="_blank"
 												className="shrink-0 text-amber-700 dark:text-amber-400 hover:text-amber-900 dark:hover:text-amber-200"
 												title="Bearbeiten"

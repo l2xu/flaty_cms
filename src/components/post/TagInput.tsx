@@ -8,24 +8,30 @@ interface TagInputProps {
 	value: string[];
 	onChange: (tags: string[]) => void;
 	placeholder?: string;
-	/** Vorschläge aus allen Beiträgen laden (für Tags); aus für Keywords */
+	/** Vorschläge aus allen Einträgen des Inhaltstyps laden (für Tags); aus für Keywords */
 	suggest?: boolean;
+	/** Inhaltstyp, dessen Tags vorgeschlagen werden */
+	typeKey?: string;
 	id?: string;
 }
 
-let tagCache: Promise<TagCount[]> | null = null;
+const tagCache = new Map<string, Promise<TagCount[]>>();
 
-/** Alle verwendeten Tags (einmal pro Sitzung geladen, nach dem Speichern neu) */
-function loadTags(): Promise<TagCount[]> {
-	tagCache ??= api<TagCount[]>("tags").catch(() => {
-		tagCache = null;
-		return [];
-	});
-	return tagCache;
+/** Alle verwendeten Tags eines Inhaltstyps (einmal geladen, nach dem Speichern neu) */
+function loadTags(typeKey: string): Promise<TagCount[]> {
+	let cached = tagCache.get(typeKey);
+	if (!cached) {
+		cached = api<TagCount[]>("tags", { query: { type: typeKey } }).catch(() => {
+			tagCache.delete(typeKey);
+			return [];
+		});
+		tagCache.set(typeKey, cached);
+	}
+	return cached;
 }
 
 export function invalidateTagSuggestions() {
-	tagCache = null;
+	tagCache.clear();
 }
 
 const lower = (value: string) => value.toLocaleLowerCase("de-DE");
@@ -35,7 +41,7 @@ const lower = (value: string) => value.toLocaleLowerCase("de-DE");
  * Rücktaste im leeren Feld entfernt den letzten. Schlägt vorhandene Tags vor,
  * damit nicht „Verein“, „verein“ und „Vereine“ nebeneinander entstehen.
  */
-export function TagInput({ value, onChange, placeholder, suggest = true, id }: TagInputProps) {
+export function TagInput({ value, onChange, placeholder, suggest = true, typeKey = "posts", id }: TagInputProps) {
 	const [text, setText] = useState("");
 	const [known, setKnown] = useState<TagCount[]>([]);
 	const [open, setOpen] = useState(false);
@@ -44,8 +50,8 @@ export function TagInput({ value, onChange, placeholder, suggest = true, id }: T
 	const listId = useId();
 
 	useEffect(() => {
-		if (suggest) loadTags().then(setKnown);
-	}, [suggest]);
+		if (suggest) loadTags(typeKey).then(setKnown);
+	}, [suggest, typeKey]);
 
 	const suggestions = useMemo(() => {
 		if (!suggest) return [];

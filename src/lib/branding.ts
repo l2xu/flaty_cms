@@ -1,5 +1,5 @@
 /**
- * White-Labeling: Werte aus config.php (branding / fields), geliefert von api.php?action=session.
+ * White-Labeling: Werte aus config.php (branding), geliefert von api.php?action=session.
  */
 
 export interface Branding {
@@ -14,24 +14,6 @@ export interface Branding {
 	support: { name?: string; email?: string; phone?: string; url?: string } | null;
 }
 
-export interface Labels {
-	/** Einzahl, z. B. „Beitrag“ */
-	post: string;
-	/** Mehrzahl, z. B. „Beiträge“ */
-	posts: string;
-	/** z. B. „Neuer Beitrag“ – eigenes Label wegen der Artikel (Neuer/Neue/Neues) */
-	newPost: string;
-}
-
-export interface Fields {
-	slug: boolean;
-	tags: boolean;
-	featuredImage: boolean;
-	date: boolean;
-	seo: boolean;
-	og: boolean;
-}
-
 export const DEFAULT_BRANDING: Branding = {
 	name: "Flaty CMS",
 	showName: true,
@@ -42,21 +24,6 @@ export const DEFAULT_BRANDING: Branding = {
 	websiteUrl: null,
 	welcome: null,
 	support: null,
-};
-
-export const DEFAULT_LABELS: Labels = {
-	post: "Beitrag",
-	posts: "Beiträge",
-	newPost: "Neuer Beitrag",
-};
-
-export const DEFAULT_FIELDS: Fields = {
-	slug: true,
-	tags: true,
-	featuredImage: true,
-	date: true,
-	seo: true,
-	og: true,
 };
 
 /** Relative Leuchtdichte nach WCAG */

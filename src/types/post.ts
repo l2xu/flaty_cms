@@ -6,12 +6,21 @@
 export type PostStatus = "draft" | "published";
 
 /**
- * Main Post Type
- * Represents a blog post in the CMS
+ * Eintrag eines Inhaltstyps (Beitrag, Person im Team, Termin …).
+ * Eigene Felder aus config.php stehen unter „fields“.
  */
 export interface Post {
-	/** Unique identifier (slug or UUID) */
+	/** Unique identifier (UUID, bei einzelnen Inhalten „single-<typ>“) */
 	id: string;
+
+	/** Inhaltstyp, z. B. „posts“ oder „team“ */
+	type?: string;
+
+	/** Eigene Felder des Inhaltstyps */
+	fields?: Record<string, unknown>;
+
+	/** Position bei eigener Reihenfolge ('sort' => 'manual') */
+	order?: number;
 
 	/** Post title */
 	title: string;
@@ -99,6 +108,7 @@ export interface PostVersion {
 /** Eintrag im Papierkorb */
 export interface TrashItem {
 	id: string;
+	type: string;
 	title: string;
 	slug: string;
 	status: PostStatus;
@@ -115,14 +125,3 @@ export interface TagCount {
 	name: string;
 	count: number;
 }
-
-/**
- * Partial Post for creation
- */
-export type CreatePostInput = Pick<Post, "title" | "content"> &
-	Partial<Omit<Post, "id" | "createdAt" | "updatedAt">>;
-
-/**
- * Partial Post for updates
- */
-export type UpdatePostInput = Partial<Omit<Post, "id" | "createdAt">>;

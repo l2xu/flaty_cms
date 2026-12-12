@@ -142,8 +142,9 @@ function session_payload(?array $user): array
 		'csrf' => $user ? csrf_token() : null,
 		'version' => FLATY_VERSION,
 		'branding' => branding_payload(),
-		'labels' => labels_payload(),
-		'fields' => fields_payload(),
+		'types' => types_payload(),
+		// Hinweise zu fehlerhaften Angaben in config.php (nur für Angemeldete)
+		'warnings' => $user ? config_warnings() : [],
 	];
 }
 

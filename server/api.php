@@ -22,7 +22,8 @@ if (PHP_VERSION_ID < 80000) {
 require __DIR__ . '/core/bootstrap.php';
 require __DIR__ . '/core/branding.php';
 require __DIR__ . '/core/auth.php';
-require __DIR__ . '/core/posts.php';
+require __DIR__ . '/core/types.php';
+require __DIR__ . '/core/entries.php';
 require __DIR__ . '/core/history.php';
 require __DIR__ . '/core/media.php';
 require __DIR__ . '/core/deploy.php';
@@ -34,6 +35,10 @@ switch ($action) {
 	// ── Öffentlich ──────────────────────────────────────────────────────────
 	case 'content':
 		handle_content_api();
+		break;
+
+	case 'content-all':
+		handle_content_all();
 		break;
 
 	case 'session':
@@ -60,32 +65,37 @@ switch ($action) {
 		json_ok(['loggedOut' => true]);
 		break;
 
-	// ── Beiträge ────────────────────────────────────────────────────────────
+	// ── Einträge (Sammlungen) ───────────────────────────────────────────────
+	// Alle Aktionen nehmen ?type=<inhaltstyp>; ohne Angabe „posts“.
+	// Liste in der Reihenfolge des Inhaltstyps ('sort' in config.php)
 	case 'posts':
 		require_user();
-		json_ok(all_posts());
+		$type = request_type(false);
+		json_ok(sort_entries($type, all_entries($type['key'])));
 		break;
 
 	case 'post':
 		require_user();
-		json_ok(require_post(query('id')));
+		json_ok(require_entry(request_type(false)['key'], query('id')));
 		break;
 
 	case 'post-save':
 		require_method('POST');
 		$user = require_user();
+		$type = request_type(false);
 		$id = query('id');
-		json_ok($id === '' ? create_post(request_json(), $user) : update_post($id, request_json(), $user, query('snapshot') === '1'), $id === '' ? 201 : 200);
+		json_ok($id === '' ? create_entry($type, request_json(), $user) : update_entry($type, $id, request_json(), $user, query('snapshot') === '1'), $id === '' ? 201 : 200);
 		break;
 
-	// Veröffentlichen bzw. Änderungen an einem veröffentlichten Beitrag übernehmen.
+	// Veröffentlichen bzw. Änderungen an einem veröffentlichten Eintrag übernehmen.
 	// Löst (falls eingerichtet) gleich das Website-Update aus.
 	case 'post-publish':
 		require_method('POST');
 		$user = require_user();
+		$type = request_type(false);
 		$id = query('id');
 		$input = array_merge(request_json(), ['status' => 'published']);
-		$post = $id === '' ? create_post($input, $user) : update_post($id, $input, $user, query('snapshot') === '1');
+		$post = $id === '' ? create_entry($type, $input, $user) : update_entry($type, $id, $input, $user, query('snapshot') === '1');
 		json_ok(['post' => $post, 'deploy' => auto_deploy($user)], $id === '' ? 201 : 200);
 		break;
 
@@ -93,9 +103,10 @@ switch ($action) {
 	case 'post-unpublish':
 		require_method('POST');
 		$user = require_user();
+		$type = request_type(false);
 		$id = query('id');
-		$wasPublished = is_published(require_post($id));
-		$post = update_post($id, array_merge(request_json(), ['status' => 'draft']), $user, query('snapshot') === '1');
+		$wasPublished = is_published(require_entry($type['key'], $id));
+		$post = update_entry($type, $id, array_merge(request_json(), ['status' => 'draft']), $user, query('snapshot') === '1');
 		json_ok(['post' => $post, 'deploy' => $wasPublished ? auto_deploy($user) : null]);
 		break;
 
@@ -104,25 +115,52 @@ switch ($action) {
 		require_method('POST');
 		$user = require_user();
 		$id = query('id');
-		$deleted = trash_post($id, $user);
+		$deleted = trash_entry(request_type(false), $id, $user);
 		json_ok(['id' => $id, 'trashed' => true, 'deploy' => is_published($deleted) ? auto_deploy($user) : null]);
+		break;
+
+	// Eigene Reihenfolge ('sort' => 'manual'): {"ids": [...]}
+	case 'post-order':
+		require_method('POST');
+		$user = require_user();
+		$ids = request_json()['ids'] ?? null;
+		if (!is_array($ids)) {
+			throw new HttpError('ids fehlt.', 422);
+		}
+		$changed = reorder_entries(request_type(false), $ids);
+		json_ok(['sorted' => true, 'deploy' => $changed ? auto_deploy($user) : null]);
 		break;
 
 	case 'tags':
 		require_user();
-		json_ok(all_tags());
+		json_ok(all_tags(request_type(false)['key']));
+		break;
+
+	// ── Einzelne Inhalte (z. B. Öffnungszeiten) ─────────────────────────────
+	case 'single':
+		require_user();
+		json_ok(find_single(request_type(true)));
+		break;
+
+	// Speichern = veröffentlichen (einzelne Inhalte haben keine Entwürfe)
+	case 'single-save':
+		require_method('POST');
+		$user = require_user();
+		$entry = save_single(request_type(true), request_json(), $user, query('snapshot') === '1');
+		json_ok(['post' => $entry, 'deploy' => auto_deploy($user)]);
 		break;
 
 	// ── Versionen ───────────────────────────────────────────────────────────
 	case 'post-versions':
 		require_user();
-		require_post(query('id'));
-		json_ok(list_versions(query('id')));
+		$entry = require_any_entry(request_type(null), query('id'));
+		json_ok(list_versions($entry['id']));
 		break;
 
 	case 'post-version':
 		require_user();
-		json_ok(find_version(query('id'), query('version')));
+		$entry = require_any_entry(request_type(null), query('id'));
+		json_ok(find_version($entry['id'], query('version')));
 		break;
 
 	// ── Papierkorb ──────────────────────────────────────────────────────────
@@ -137,7 +175,7 @@ switch ($action) {
 		require_method('POST');
 		$user = require_user();
 		$body = request_json();
-		$post = restore_post(query('id'), $user, empty($body['keepStatus']));
+		$post = restore_entry(query('id'), $user, empty($body['keepStatus']));
 		json_ok(['post' => $post, 'deploy' => is_published($post) ? auto_deploy($user) : null]);
 		break;
 
@@ -184,7 +222,7 @@ switch ($action) {
 	case 'media-usage':
 		require_user();
 		media_path(query('file'));
-		json_ok(['posts' => posts_using_file(query('file'))]);
+		json_ok(['posts' => entries_using_file(query('file'))]);
 		break;
 
 	// ── Website aktualisieren ───────────────────────────────────────────────

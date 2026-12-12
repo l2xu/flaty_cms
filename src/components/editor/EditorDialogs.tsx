@@ -22,7 +22,7 @@ interface EditorDialogsProps {
 }
 
 /** Ergänzt https://, wenn nur „example.com“ eingegeben wurde */
-function normalizeUrl(value: string): string {
+export function normalizeUrl(value: string): string {
 	const url = value.trim();
 	if (!url) return "";
 	if (/^(https?:|mailto:|tel:|\/|#)/i.test(url)) return url;

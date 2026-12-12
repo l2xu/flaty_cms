@@ -2,8 +2,9 @@
 /**
  * Flaty CMS – Papierkorb und Versionen
  *
- *   data/trash/<id>.json             gelöschte Beiträge (mit deletedAt, deletedBy)
- *   data/versions/<id>/<version>.json frühere Stände eines Beitrags
+ *   data/trash/<id>.json             gelöschte Einträge (mit type, deletedAt, deletedBy)
+ *   data/versions/<id>/<version>.json frühere Stände eines Eintrags
+ *                                     (einzelne Inhalte: <id> = single-<typ>)
  */
 
 defined('FLATY') || exit;
@@ -14,7 +15,7 @@ const VERSION_INTERVAL_SECONDS = 600;
 /** Felder, die eine Version enthält (und die sich beim Wiederherstellen übernehmen lassen) */
 const VERSION_FIELDS = [
 	'title', 'slug', 'content', 'excerpt', 'featuredImage', 'featuredImageAlt', 'tags', 'date',
-	'metaTitle', 'metaDescription', 'keywords', 'ogTitle', 'ogDescription', 'ogImage', 'status',
+	'metaTitle', 'metaDescription', 'keywords', 'ogTitle', 'ogDescription', 'ogImage', 'status', 'fields',
 ];
 
 // ── Versionen ────────────────────────────────────────────────────────────────
@@ -27,8 +28,8 @@ function max_versions(): int
 /** Ordner mit den Versionen eines Beitrags (wird nur beim Schreiben angelegt) */
 function versions_path(string $id): string
 {
-	if (!valid_post_id($id)) {
-		throw new HttpError('Ungültige Beitrags-ID.', 400);
+	if (!valid_entry_id($id)) {
+		throw new HttpError('Ungültige ID.', 400);
 	}
 	return rtrim((string) config('data_dir'), '/\\') . '/versions/' . $id;
 }
@@ -55,7 +56,15 @@ function version_files(string $id): array
 function version_summary(array $version): array
 {
 	$post = is_array($version['post'] ?? null) ? $version['post'] : [];
-	$text = trim(preg_replace('/\s+/u', ' ', strip_tags(str_replace('>', '> ', (string) ($post['content'] ?? '')))) ?? '');
+	// Wörter in Inhalt und eigenen Textfeldern
+	$parts = [(string) ($post['content'] ?? '')];
+	map_strings($post['fields'] ?? [], function (string $value) use (&$parts) {
+		if (strpos($value, 'uploads/') !== 0) {
+			$parts[] = $value;
+		}
+		return $value;
+	});
+	$text = trim(preg_replace('/\s+/u', ' ', strip_tags(str_replace('>', '> ', implode(' ', $parts)))) ?? '');
 	return [
 		'id' => (string) ($version['id'] ?? ''),
 		'savedAt' => (string) ($version['savedAt'] ?? ''),
@@ -157,8 +166,8 @@ function trash_days(): int
 
 function trash_file(string $id): string
 {
-	if (!valid_post_id($id)) {
-		throw new HttpError('Ungültige Beitrags-ID.', 400);
+	if (!valid_entry_id($id)) {
+		throw new HttpError('Ungültige ID.', 400);
 	}
 	return data_dir('trash') . '/' . $id . '.json';
 }
@@ -169,7 +178,8 @@ function trash_entries(): array
 	foreach (glob(data_dir('trash') . '/*.json') ?: [] as $file) {
 		$entry = read_json_file($file);
 		if (is_array($entry) && isset($entry['id'])) {
-			$entries[] = normalize_post($entry);
+			$typeKey = (string) ($entry['type'] ?? 'posts');
+			$entries[] = normalize_entry($entry, preg_match(TYPE_KEY_PATTERN, $typeKey) ? $typeKey : 'posts');
 		}
 	}
 	usort($entries, function ($a, $b) {
@@ -202,6 +212,7 @@ function list_trash(): array
 		$deleted = strtotime((string) ($entry['deletedAt'] ?? '')) ?: time();
 		return [
 			'id' => $entry['id'],
+			'type' => $entry['type'],
 			'title' => (string) ($entry['title'] ?? ''),
 			'slug' => (string) ($entry['slug'] ?? ''),
 			'status' => (string) ($entry['status'] ?? 'draft'),
@@ -215,17 +226,17 @@ function list_trash(): array
 	}, trash_entries());
 }
 
-/** Verschiebt einen Beitrag in den Papierkorb und gibt ihn zurück. */
-function trash_post(string $id, array $user): array
+/** Verschiebt einen Eintrag in den Papierkorb und gibt ihn zurück. */
+function trash_entry(array $type, string $id, array $user): array
 {
-	$post = require_post($id);
+	$post = require_entry($type['key'], $id);
 	write_json_file(trash_file($id), array_merge($post, [
 		'deletedAt' => now_iso(),
 		'deletedBy' => $user['name'],
 	]));
-	if (!@unlink(post_file($id))) {
+	if (!@unlink(entry_file($type['key'], $id))) {
 		@unlink(trash_file($id));
-		throw new HttpError('Beitrag konnte nicht gelöscht werden.', 500);
+		throw new HttpError('Eintrag konnte nicht gelöscht werden.', 500);
 	}
 	if (is_published($post)) {
 		mark_content_changed();
@@ -235,30 +246,34 @@ function trash_post(string $id, array $user): array
 }
 
 /**
- * Holt einen Beitrag aus dem Papierkorb zurück.
+ * Holt einen Eintrag aus dem Papierkorb zurück – in seine Sammlung.
  * Standard: als Entwurf, damit nichts ungeprüft wieder auf der Website landet.
  */
-function restore_post(string $id, array $user, bool $asDraft = true): array
+function restore_entry(string $id, array $user, bool $asDraft = true): array
 {
 	$entry = read_json_file(trash_file($id));
 	if (!is_array($entry)) {
 		throw new HttpError('Nicht im Papierkorb gefunden.', 404);
 	}
-	if (is_file(post_file($id))) {
-		throw new HttpError('Dieser Beitrag existiert bereits.', 409);
+	$typeKey = (string) ($entry['type'] ?? 'posts');
+	if (!preg_match(TYPE_KEY_PATTERN, $typeKey)) {
+		$typeKey = 'posts';
+	}
+	if (is_file(entry_file($typeKey, $id))) {
+		throw new HttpError('Dieser Eintrag existiert bereits.', 409);
 	}
 
 	unset($entry['deletedAt'], $entry['deletedBy']);
-	$post = normalize_post($entry);
+	$post = normalize_entry($entry, $typeKey);
 	if ($asDraft) {
 		$post['status'] = 'draft';
 	}
-	// Die Adresse kann inzwischen ein anderer Beitrag verwenden
-	$post['slug'] = unique_slug((string) ($post['slug'] ?? '') ?: slugify((string) ($post['title'] ?? '')), $id);
+	// Die Adresse kann inzwischen ein anderer Eintrag verwenden
+	$post['slug'] = unique_slug($typeKey, (string) ($post['slug'] ?? '') ?: slugify((string) ($post['title'] ?? '')), $id);
 	$post['updatedAt'] = now_iso();
 	$post['updatedBy'] = $user['name'];
 
-	store_post($post);
+	store_entry($post);
 	@unlink(trash_file($id));
 	if (is_published($post)) {
 		mark_content_changed();
@@ -290,13 +305,13 @@ function empty_trash(): int
 
 // ── Tags ─────────────────────────────────────────────────────────────────────
 
-/** Alle verwendeten Tags mit Häufigkeit – für Vorschläge beim Tippen */
-function all_tags(): array
+/** Alle verwendeten Tags einer Sammlung mit Häufigkeit – für Vorschläge beim Tippen */
+function all_tags(string $typeKey): array
 {
 	$counts = [];
 	$spellings = [];
 	// Älteste Beiträge zuerst: bei Gleichstand gewinnt die ursprüngliche Schreibweise
-	foreach (array_reverse(all_posts()) as $post) {
+	foreach (array_reverse(all_entries($typeKey)) as $post) {
 		foreach ((array) ($post['tags'] ?? []) as $tag) {
 			if (!is_string($tag) || trim($tag) === '') {
 				continue;

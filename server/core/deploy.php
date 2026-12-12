@@ -173,16 +173,25 @@ function trigger_deploy(array $user): array
 
 	$id = 'd' . (int) floor(microtime(true) * 1000);
 	$now = now_iso();
-	$published = count(array_filter(all_posts(), function ($p) {
-		return ($p['status'] ?? '') === 'published';
-	}));
+	// Veröffentlichte Einträge aller Sammlungen (publishedPosts: nur Beiträge, wie früher)
+	$published = 0;
+	$publishedPosts = 0;
+	foreach (content_types() as $key => $type) {
+		if (!$type['single']) {
+			$count = count(array_filter(all_entries($key), 'is_published'));
+			$published += $count;
+			$publishedPosts += $key === 'posts' ? $count : 0;
+		}
+	}
 
 	$vars = [
 		'site' => site_name(),
 		'timestamp' => $now,
 		'triggeredBy' => $user['name'],
-		'publishedPosts' => $published,
+		'publishedPosts' => $publishedPosts,
+		'publishedEntries' => $published,
 		'contentUrl' => base_url() . '/api.php?action=content',
+		'contentAllUrl' => base_url() . '/api.php?action=content-all',
 		'deployId' => $id,
 		'callbackUrl' => deploy_callback_url($id),
 	];

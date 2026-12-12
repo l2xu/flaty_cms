@@ -45,8 +45,9 @@ return [
 		// 	'url'   => 'https://agentur.de/hilfe',
 		// ],
 
-		// Bezeichnungen, z. B. „Meldung“ / „Meldungen“ / „Neue Meldung“ oder
-		// „Termin“ / „Termine“ / „Neuer Termin“. Erscheint in Navigation, Überschriften und Meldungen.
+		// Bezeichnungen für Beiträge, z. B. „Meldung“ / „Meldungen“ / „Neue Meldung“.
+		// Erscheint in Navigation, Überschriften und Meldungen. Mit „types“ geht das auch dort
+		// ('label', 'singular', 'new') – für weitere Inhaltstypen wie Termine oder Team.
 		'labels' => [
 			'post' => 'Beitrag',
 			'posts' => 'Beiträge',
@@ -54,9 +55,40 @@ return [
 		],
 	],
 
-	// ── Felder im Bearbeitungsformular ───────────────────────────────────────
+	// ── Inhaltstypen ─────────────────────────────────────────────────────────
+	// Welche Inhalte es gibt und welche Felder sie haben. Reihenfolge = Navigation,
+	// der erste Typ ist die Startseite. Ohne „types“ gibt es nur Beiträge.
+	// Alle Optionen und Feldtypen: README, Abschnitt „Inhaltstypen“.
+	// 'types' => [
+	// 	'posts',                                  // Beiträge wie bisher
+	//
+	// 	'team' => [                               // Sammlung: viele Einträge
+	// 		'label' => 'Team', 'singular' => 'Person', 'plural' => 'Personen', 'new' => 'Neue Person',
+	// 		'icon' => 'users', 'title' => 'Name', 'sort' => 'manual',
+	// 		'fields' => [
+	// 			'role'  => ['type' => 'text', 'label' => 'Funktion', 'required' => true],
+	// 			'photo' => ['type' => 'image', 'label' => 'Foto', 'help' => 'Bitte im Hochformat'],
+	// 			'email' => ['type' => 'email', 'label' => 'E-Mail', 'width' => 'half'],
+	// 			'phone' => ['type' => 'tel', 'label' => 'Telefon', 'width' => 'half'],
+	// 		],
+	// 	],
+	//
+	// 	'hours' => [                              // einzelner Inhalt: ein Formular
+	// 		'label' => 'Öffnungszeiten', 'icon' => 'clock', 'single' => true,
+	// 		'fields' => [
+	// 			'rows' => ['type' => 'list', 'label' => 'Zeiten', 'add' => 'Tag hinzufügen', 'fields' => [
+	// 				'day'  => ['type' => 'text', 'label' => 'Tag', 'required' => true],
+	// 				'time' => ['type' => 'text', 'label' => 'Uhrzeit'],
+	// 			]],
+	// 			'note' => ['type' => 'textarea', 'label' => 'Hinweis'],
+	// 		],
+	// 	],
+	// ],
+
+	// ── Felder im Beitragsformular ───────────────────────────────────────────
 	// false blendet ein Feld aus. Titel und Inhalt sind immer sichtbar.
 	// Ausgeblendete Felder behalten vorhandene Werte und bleiben in der Content-API.
+	// Gilt für Beiträge ohne eigenes 'standard' in „types“.
 	'fields' => [
 		'slug' => true,            // Adresse (wird sonst automatisch aus dem Titel erzeugt)
 		'date' => true,            // Datum auf der Website

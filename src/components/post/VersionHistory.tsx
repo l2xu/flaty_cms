@@ -9,10 +9,12 @@ import { getExtensions } from "@/components/editor/extensions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { formatFieldValue, isImageValue, type ContentType, type FieldDef } from "@/lib/content-types";
 import type { Post, PostVersion, PostVersionSummary } from "@/types/post";
 
 interface VersionHistoryProps {
 	postId: string;
+	type: ContentType;
 	open: boolean;
 	onOpenChange: (open: boolean) => void;
 	/** Übernimmt einen früheren Stand ins Formular (noch nicht gespeichert) */
@@ -34,7 +36,42 @@ function ContentPreview({ html }: { html: string }) {
 	return <EditorContent editor={editor} />;
 }
 
-export function VersionHistory({ postId, open, onOpenChange, onRestore }: VersionHistoryProps) {
+/** Eigene Felder einer Version als Liste „Bezeichnung: Wert“ */
+function FieldValues({ fields, values }: { fields: FieldDef[]; values: Record<string, unknown> }) {
+	const rows = fields
+		.map((field) => ({ field, value: values[field.key] }))
+		.filter(({ field, value }) => formatFieldValue(field, value) !== "" || (field.type === "toggle" && value === true));
+	if (!rows.length) return null;
+	return (
+		<dl className="grid gap-x-4 gap-y-2 rounded-lg border p-3 text-sm sm:grid-cols-[auto_1fr]">
+			{rows.map(({ field, value }) => (
+				<div key={field.key} className="contents">
+					<dt className="text-muted-foreground">{field.label}</dt>
+					<dd className="min-w-0 break-words">
+						{field.type === "image" && isImageValue(value) ? (
+							<img src={value.src} alt={value.alt ?? ""} className="h-16 rounded border object-cover" />
+						) : field.type === "list" && Array.isArray(value) ? (
+							<ul className="space-y-0.5">
+								{value.map((row, index) => (
+									<li key={index}>
+										{(field.fields ?? [])
+											.map((sub) => formatFieldValue(sub, (row as Record<string, unknown>)[sub.key]))
+											.filter(Boolean)
+											.join(" · ")}
+									</li>
+								))}
+							</ul>
+						) : (
+							formatFieldValue(field, value)
+						)}
+					</dd>
+				</div>
+			))}
+		</dl>
+	);
+}
+
+export function VersionHistory({ postId, type, open, onOpenChange, onRestore }: VersionHistoryProps) {
 	const [versions, setVersions] = useState<PostVersionSummary[] | null>(null);
 	const [selected, setSelected] = useState<PostVersionSummary | null>(null);
 	const [detail, setDetail] = useState<PostVersion | null>(null);
@@ -45,20 +82,20 @@ export function VersionHistory({ postId, open, onOpenChange, onRestore }: Versio
 		setVersions(null);
 		setSelected(null);
 		setDetail(null);
-		api<PostVersionSummary[]>("post-versions", { query: { id: postId } })
+		api<PostVersionSummary[]>("post-versions", { query: { id: postId, type: type.key } })
 			.then(setVersions)
 			.catch((error) => {
 				toast.error(errorMessage(error, "Versionen konnten nicht geladen werden"));
 				setVersions([]);
 			});
-	}, [open, postId]);
+	}, [open, postId, type.key]);
 
 	const show = async (version: PostVersionSummary) => {
 		setSelected(version);
 		setDetail(null);
 		setLoadingDetail(true);
 		try {
-			setDetail(await api<PostVersion>("post-version", { query: { id: postId, version: version.id } }));
+			setDetail(await api<PostVersion>("post-version", { query: { id: postId, type: type.key, version: version.id } }));
 		} catch (error) {
 			toast.error(errorMessage(error, "Version konnte nicht geladen werden"));
 			setSelected(null);
@@ -99,8 +136,9 @@ export function VersionHistory({ postId, open, onOpenChange, onRestore }: Versio
 										Stand vom {formatWhen(selected.savedAt)}
 										{selected.savedBy ? ` · ${selected.savedBy}` : ""}
 									</p>
-									<h2 className="text-2xl font-bold">{detail.post.title}</h2>
-									<ContentPreview html={detail.post.content ?? ""} />
+									{!type.single && <h2 className="text-2xl font-bold">{detail.post.title}</h2>}
+									<FieldValues fields={type.fields} values={(detail.post.fields as Record<string, unknown>) ?? {}} />
+									{type.standard.content && <ContentPreview html={detail.post.content ?? ""} />}
 								</article>
 							)}
 						</div>
@@ -147,13 +185,15 @@ export function VersionHistory({ postId, open, onOpenChange, onRestore }: Versio
 											<div className="min-w-0">
 												<p className="font-medium">{formatWhen(version.savedAt)}</p>
 												<p className="text-muted-foreground truncate text-sm">
-													{version.title || "Ohne Titel"} · {version.words} Wörter
+													{type.single ? `${version.words} Wörter` : `${version.title || "Ohne Titel"} · ${version.words} Wörter`}
 												</p>
 												{version.savedBy && <p className="text-muted-foreground text-xs">{version.savedBy}</p>}
 											</div>
-											<Badge variant={version.status === "published" ? "default" : "secondary"} className="shrink-0">
-												{statusLabel(version.status)}
-											</Badge>
+											{!type.single && (
+												<Badge variant={version.status === "published" ? "default" : "secondary"} className="shrink-0">
+													{statusLabel(version.status)}
+												</Badge>
+											)}
 										</button>
 									</li>
 								))}

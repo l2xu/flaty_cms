@@ -15,6 +15,7 @@ export function statusLabel(status: PostStatus) {
 /** Uhrzeit, bei älteren Zeitpunkten mit Datum: „18:52“ bzw. „09.12., 18:52“ */
 export function formatWhen(iso: string) {
 	const date = new Date(iso);
+	if (!iso || Number.isNaN(date.getTime())) return "unbekannt";
 	const time = date.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
 	const now = new Date();
 	if (date.toDateString() === now.toDateString()) return time;

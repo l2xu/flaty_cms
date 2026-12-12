@@ -4,7 +4,7 @@
  * beim nächsten Öffnen bietet das Formular an, den Stand wiederherzustellen.
  */
 
-import type { CreatePostInput } from "@/lib/validation";
+import type { EntryValues } from "@/lib/validation";
 
 const PREFIX = "flaty:draft:";
 /** Ältere Kopien werden ignoriert und aufgeräumt */
@@ -14,11 +14,13 @@ export interface LocalDraft {
 	savedAt: string;
 	/** updatedAt des Server-Stands, auf dem die Kopie beruht */
 	baseUpdatedAt?: string;
-	values: CreatePostInput;
+	values: EntryValues;
 }
 
-export function localDraftKey(username: string | undefined, postId: string | undefined) {
-	return `${PREFIX}${username ?? "?"}:${postId ?? "neu"}`;
+/** Neue Einträge: je Inhaltstyp eine eigene Kopie */
+export function localDraftKey(username: string | undefined, postId: string | undefined, typeKey = "posts") {
+	const id = postId ?? (typeKey === "posts" ? "neu" : `neu-${typeKey}`);
+	return `${PREFIX}${username ?? "?"}:${id}`;
 }
 
 export function readLocalDraft(key: string): LocalDraft | null {
@@ -36,7 +38,7 @@ export function readLocalDraft(key: string): LocalDraft | null {
 	}
 }
 
-export function writeLocalDraft(key: string, values: CreatePostInput, baseUpdatedAt?: string) {
+export function writeLocalDraft(key: string, values: EntryValues, baseUpdatedAt?: string) {
 	try {
 		localStorage.setItem(key, JSON.stringify({ savedAt: new Date().toISOString(), baseUpdatedAt, values }));
 	} catch {
@@ -53,17 +55,35 @@ export function clearLocalDraft(key: string) {
 }
 
 /** Unterscheidet sich die Kopie inhaltlich vom geladenen Stand? */
-export function differsFrom(draft: LocalDraft, values: CreatePostInput): boolean {
-	const fields: (keyof CreatePostInput)[] = [
+export function differsFrom(draft: LocalDraft, values: EntryValues): boolean {
+	const fields: (keyof EntryValues)[] = [
 		"title", "slug", "content", "featuredImage", "featuredImageAlt", "tags", "date",
-		"metaTitle", "metaDescription", "keywords", "ogTitle", "ogDescription", "ogImage",
+		"metaTitle", "metaDescription", "keywords", "ogTitle", "ogDescription", "ogImage", "fields",
 	];
 	const norm = (value: unknown) => JSON.stringify(value ?? (Array.isArray(value) ? [] : ""));
 	return fields.some((field) => {
-		const a = draft.values[field];
-		const b = values[field];
-		const empty = (v: unknown) => v === undefined || v === null || v === "" || (Array.isArray(v) && v.length === 0);
+		const a = field === "fields" ? compactFields(draft.values.fields) : draft.values[field];
+		const b = field === "fields" ? compactFields(values.fields) : values[field];
+		const empty = (v: unknown) =>
+			v === undefined ||
+			v === null ||
+			v === "" ||
+			(Array.isArray(v) && v.length === 0) ||
+			(typeof v === "object" && !Array.isArray(v) && Object.keys(v as object).length === 0);
 		if (empty(a) && empty(b)) return false;
 		return norm(a) !== norm(b);
 	});
+}
+
+/** Eigene Felder ohne leere Werte und mit fester Reihenfolge – für den Vergleich */
+function compactFields(fields: Record<string, unknown> | undefined) {
+	const result: Record<string, unknown> = {};
+	for (const key of Object.keys(fields ?? {}).sort()) {
+		const value = fields?.[key];
+		if (value === undefined || value === null || value === "" || value === false) continue;
+		if (Array.isArray(value) && value.length === 0) continue;
+		if (typeof value === "object" && !Array.isArray(value) && !(value as { src?: string }).src && "src" in (value as object)) continue;
+		result[key] = value;
+	}
+	return result;
 }

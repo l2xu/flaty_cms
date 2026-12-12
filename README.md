@@ -1,8 +1,9 @@
 # Flaty CMS
 
-Ein kleines Flat-File-CMS für Blogbeiträge, das auf **ganz normalem Shared Hosting** läuft (z. B. Plesk, All-Inkl, Strato, IONOS). Es braucht weder Datenbank noch Node.js oder Docker, nur **PHP 8**.
+Ein kleines Flat-File-CMS für Websites, das auf **ganz normalem Shared Hosting** läuft (z. B. Plesk, All-Inkl, Strato, IONOS). Es braucht weder Datenbank noch Node.js oder Docker, nur **PHP 8**.
 
-- Beiträge werden als JSON-Dateien gespeichert, Bilder als Dateien im Ordner `uploads/`.
+- **Inhaltstypen frei wählbar:** Beiträge, Team, Termine, Referenzen, Öffnungszeiten, Texte der Startseite … Was es gibt und welche Felder sie haben, steht in `config.php`. Die Oberfläche baut daraus die Formulare, siehe [Inhaltstypen](#inhaltstypen).
+- Inhalte werden als JSON-Dateien gespeichert, Bilder als Dateien im Ordner `uploads/`.
 - Logins stehen in einer einzigen Datei: `config.php`.
 - **„Veröffentlichen“** (oder der Button „Website aktualisieren“) ruft einen Webhook auf. Danach ist die Arbeit des CMS beendet. Auf Wunsch meldet der Build zurück, ob die Website fertig ist.
 - Die Website holt sich die Inhalte beim Bauen über die **Content-API**.
@@ -51,9 +52,11 @@ cms/
 ├── api.php               einziger PHP-Einstiegspunkt
 ├── core/                 PHP-Code (per .htaccess gesperrt)
 ├── config.php            ← deine Einstellungen (wird nie überschrieben)
-├── data/                 ← Beiträge, Sitzungen, Protokolle (per .htaccess gesperrt)
-│   ├── posts/<id>.json
-│   ├── versions/<id>/    frühere Stände je Beitrag
+├── data/                 ← Inhalte, Sitzungen, Protokolle (per .htaccess gesperrt)
+│   ├── posts/<id>.json   Beiträge
+│   ├── entries/<typ>/    weitere Sammlungen, z. B. entries/team/<id>.json
+│   ├── singles/<typ>.json  einzelne Inhalte, z. B. Öffnungszeiten
+│   ├── versions/<id>/    frühere Stände je Eintrag
 │   └── trash/<id>.json   Papierkorb
 ├── uploads/              ← Bilder & PDFs (öffentlich, damit die Website sie laden kann)
 └── branding/             ← Logo, Favicon, eigenes CSS (optional, siehe „Aussehen anpassen“)
@@ -72,17 +75,117 @@ Alle Optionen sind in [`server/config.sample.php`](server/config.sample.php) kom
 | Option | Bedeutung |
 |---|---|
 | `branding` | Name, Logo, Farbe, Texte und Ansprechpartner, siehe [Aussehen anpassen](#aussehen-anpassen-white-labeling). |
-| `fields` | Felder im Formular ausblenden, z. B. SEO oder Tags. |
+| `types` | Inhaltstypen und ihre Felder, siehe [Inhaltstypen](#inhaltstypen). Ohne Angabe gibt es nur Beiträge. |
+| `fields` | Felder im Beitragsformular ausblenden, z. B. SEO oder Tags (nur ohne `types`, sonst dort per `standard`). |
 | `users` | `'benutzername' => ['password' => '…', 'name' => 'Anzeigename']`. Das Passwort darf im Klartext stehen oder als Hash von `password_hash()`. Wird ein Passwort geändert, wird der Benutzer sofort überall abgemeldet. |
 | `webhook.url` | Wird beim Veröffentlichen und beim Klick auf „Website aktualisieren“ aufgerufen. |
 | `webhook.deploy_on_publish` | `false` = Veröffentlichen löst kein Website-Update aus, nur der Button in der Seitenleiste. |
 | `webhook.secret` | Optional. Signiert die Anfrage, Header `X-Flaty-Signature: sha256=<HMAC>`. |
 | `webhook.headers` / `webhook.body` | Optional, z. B. für GitHub oder Coolify (siehe unten). |
 | `content_api_key` | Schlüssel für die Content-API. Leer = API deaktiviert. |
-| `data_dir` | Speicherort der Beiträge. Am sichersten außerhalb des Web-Verzeichnisses, z. B. `dirname(__DIR__) . '/cms-data'`. |
+| `data_dir` | Speicherort der Inhalte. Am sichersten außerhalb des Web-Verzeichnisses, z. B. `dirname(__DIR__) . '/cms-data'`. |
 | `max_upload_mb`, `image_max_width`, `image_quality` | Upload-Grenze und Bildverarbeitung. |
-| `trash_days` | Tage, nach denen Beiträge im Papierkorb endgültig gelöscht werden (Standard 30, `0` = nie). |
-| `max_versions` | Wie viele frühere Stände je Beitrag aufgehoben werden (Standard 30, `0` = keine Versionen). |
+| `trash_days` | Tage, nach denen Einträge im Papierkorb endgültig gelöscht werden (Standard 30, `0` = nie). |
+| `max_versions` | Wie viele frühere Stände je Eintrag aufgehoben werden (Standard 30, `0` = keine Versionen). |
+
+---
+
+## Inhaltstypen
+
+Ein CMS für viele verschiedene Websites: Welche Inhalte es gibt, steht in `config.php` unter `types`. Die Oberfläche zeigt jeden Typ in der Navigation (in dieser Reihenfolge, der erste ist die Startseite) und baut das passende Formular. Es gibt zwei Arten:
+
+- **Sammlungen** mit vielen Einträgen, z. B. Beiträge, Team, Termine, Referenzen. Mit Liste, Suche, Entwürfen, Papierkorb und Versionen.
+- **Einzelne Inhalte** (`'single' => true`), z. B. Öffnungszeiten, Kontaktdaten oder die Texte der Startseite. Ein Formular ohne Liste. „Speichern“ veröffentlicht sofort; Versionen gibt es auch hier.
+
+```php
+'types' => [
+    'posts',                                   // Beiträge wie bisher
+
+    'team' => [
+        'label'    => 'Team',                  // Navigation
+        'singular' => 'Person',                // „Person bearbeiten“
+        'plural'   => 'Personen',              // „3 Personen gefunden“ (Standard: label)
+        'new'      => 'Neue Person',           // Knopf (Standard: „Person anlegen“)
+        'icon'     => 'users',
+        'title'    => 'Name',                  // Beschriftung des Titelfelds
+        'sort'     => 'manual',                // Reihenfolge per Ziehen/Pfeilen
+        'fields'   => [
+            'role'  => ['type' => 'text', 'label' => 'Funktion', 'required' => true],
+            'photo' => ['type' => 'image', 'label' => 'Foto', 'help' => 'Bitte im Hochformat'],
+            'email' => ['type' => 'email', 'label' => 'E-Mail', 'width' => 'half'],
+            'phone' => ['type' => 'tel', 'label' => 'Telefon', 'width' => 'half'],
+            'bio'   => ['type' => 'richtext', 'label' => 'Über mich'],
+        ],
+    ],
+
+    'events' => [
+        'label' => 'Termine', 'singular' => 'Termin', 'new' => 'Neuer Termin', 'icon' => 'calendar',
+        'sort'     => 'start',                 // nach Feld „start“ (mit „-start“ absteigend)
+        'standard' => ['slug', 'featured_image', 'content' => ['label' => 'Beschreibung', 'required' => false]],
+        'fields'   => [
+            'start'  => ['type' => 'datetime', 'label' => 'Beginn', 'required' => true, 'width' => 'half'],
+            'place'  => ['type' => 'text', 'label' => 'Ort'],
+            'price'  => ['type' => 'number', 'label' => 'Preis (€)', 'min' => 0, 'step' => 0.5],
+            'kids'   => ['type' => 'toggle', 'label' => 'Für Kinder geeignet'],
+            'photos' => ['type' => 'gallery', 'label' => 'Fotos', 'max' => 12],
+            'flyer'  => ['type' => 'file', 'label' => 'Flyer (PDF)'],
+        ],
+    ],
+
+    'hours' => [
+        'label' => 'Öffnungszeiten', 'icon' => 'clock', 'single' => true,
+        'fields' => [
+            'rows' => ['type' => 'list', 'label' => 'Zeiten', 'add' => 'Tag hinzufügen', 'fields' => [
+                'day'  => ['type' => 'text', 'label' => 'Tag', 'required' => true],
+                'time' => ['type' => 'text', 'label' => 'Uhrzeit'],
+            ]],
+            'note' => 'textarea',               // Kurzform: nur der Feldtyp
+        ],
+    ],
+],
+```
+
+Der Schlüssel (`team`, `events` …) erscheint in der Adresse (`#/team`) und in der Content-API: Kleinbuchstaben, Ziffern, `-` und `_`. `media` und `trash` sind vergeben.
+
+### Optionen eines Inhaltstyps
+
+| Option | Bedeutung |
+|---|---|
+| `label`, `singular`, `plural`, `new` | Bezeichnungen in Navigation, Überschriften und Meldungen |
+| `icon` | Symbol in der Navigation: `file-text`, `file`, `folder`, `newspaper`, `users`, `user`, `calendar`, `clock`, `briefcase`, `star`, `image`, `images`, `map-pin`, `phone`, `mail`, `house`, `tag`, `book-open`, `award`, `utensils`, `shopping-bag`, `info`, `heart`, `megaphone`, `message-square`, `building`, `graduation-cap`, `trophy`, `music`, `car`, `wrench`, `leaf`, `list`, `quote`, `package`, `ticket`, `camera`, `handshake`, `euro`, `globe`, `link`, `layout-grid` |
+| `single` | `true` = einzelner Inhalt statt Sammlung |
+| `title` | Beschriftung des Titelfelds, z. B. `'Name'`, oder `['label' => …, 'help' => …, 'placeholder' => …]`. Einzelne Inhalte haben keinen Titel. |
+| `standard` | Eingebaute Felder, die der Typ verwendet (siehe unten). Beiträge haben alle, andere Typen keine. |
+| `fields` | Eigene Felder (siehe unten) |
+| `sort` | Reihenfolge in Liste und Content-API: `newest` (Standard), `oldest`, `title`, `manual` (von Hand sortieren) oder ein eigenes Feld, z. B. `start` bzw. `-start` für absteigend |
+
+**Eingebaute Felder** (`standard`): `slug`, `date`, `tags`, `featured_image`, `content` (großer Editor), `seo`, `og`. Als Liste (`['slug', 'content']`) oder mit eigener Beschriftung (`'content' => 'Beschreibung'` bzw. `['label' => …, 'help' => …]`). `content` ist bei Beiträgen Pflicht, sonst nur mit `'required' => true`. Einzelne Inhalte können `slug`, `date` und `tags` nicht verwenden.
+
+### Feldtypen
+
+| Typ | Eingabe | In der Content-API |
+|---|---|---|
+| `text`, `textarea` | Textzeile bzw. mehrzeilig, optional `max` (Zeichen) | Text |
+| `richtext` | kleiner Editor mit Formatierung | HTML, Bild-URLs absolut |
+| `number` | Zahl, optional `min`, `max`, `step` | Zahl |
+| `date`, `datetime`, `time` | Datum, Datum + Uhrzeit, Uhrzeit | `2027-07-04`, `2027-07-04T14:00`, `14:00` |
+| `url`, `email`, `tel` | Link (`https://`, `mailto:`, `tel:`, `/pfad`), E-Mail, Telefon | Text |
+| `select` | Auswahl aus `options` (Liste oder `['wert' => 'Anzeige']`), mit `'multiple' => true` mehrere | Wert bzw. Liste von Werten |
+| `toggle` | Ja/Nein-Schalter | `true` / `false` |
+| `image` | ein Bild mit Bildbeschreibung | `{"src": "https://…", "alt": "…"}` |
+| `gallery` | mehrere Bilder, sortierbar, optional `max` | Liste von `{"src", "alt"}` |
+| `file` | eine Datei aus der Mediathek, z. B. PDF | absolute URL |
+| `tags` | freie Stichwörter, optional `max` | Liste von Texten |
+| `list` | wiederholbare Zeilen mit eigenen `fields` (Felder aller Typen außer `richtext`, `gallery`, `tags`, `list`), optional `min`, `max`, `add` | Liste von Objekten |
+
+Für jedes Feld außerdem: `label`, `help` (Hilfetext unter dem Feld, z. B. „Bilder bitte im Querformat“), `placeholder`, `required`, `width => 'half'` (zwei Felder nebeneinander) und `default` (Startwert für neue Einträge bei einfachen Feldtypen).
+
+### Gut zu wissen
+
+- **Fehler in der Config legen nichts lahm.** Ein unbekannter Feldtyp, ein vergebener Schlüssel oder eine falsche Option wird übersprungen. Angemeldete Benutzer sehen oben einen Hinweis mit der genauen Stelle, außerdem steht er im PHP-Fehlerlog.
+- **Felder umbenennen oder entfernen ist gefahrlos.** Werte von Feldern, die nicht mehr in der Config stehen, bleiben in den Dateien erhalten, werden aber nicht mehr angezeigt und nicht mehr über die Content-API ausgeliefert. Kommt das Feld zurück, sind die Werte wieder da.
+- **Speicherorte:** Beiträge in `data/posts/`, andere Sammlungen in `data/entries/<typ>/`, einzelne Inhalte in `data/singles/<typ>.json`. Eigene Felder stehen in jedem Eintrag unter `fields`.
+- Ohne `types` verhält sich alles wie vorher: nur Beiträge, Bezeichnungen aus `branding.labels`, ausgeblendete Felder aus `fields`.
 
 ---
 
@@ -98,8 +201,8 @@ Alle Optionen sind in [`server/config.sample.php`](server/config.sample.php) kom
 
 ### Papierkorb und Versionen
 
-- **Löschen** legt einen Beitrag in den Papierkorb. Direkt danach lässt es sich mit „Rückgängig“ ungeschehen machen, später über die Seite **Papierkorb**. Wiederhergestellt wird als Entwurf, damit nichts ungewollt wieder online geht.
-- Liegt ein Beitrag länger als `trash_days` im Papierkorb, wird er endgültig gelöscht, zusammen mit seinen Versionen.
+- **Löschen** legt einen Eintrag in den Papierkorb. Direkt danach lässt es sich mit „Rückgängig“ ungeschehen machen, später über die Seite **Papierkorb**. Wiederhergestellt wird als Entwurf, damit nichts ungewollt wieder online geht.
+- Liegt ein Eintrag länger als `trash_days` im Papierkorb, wird er endgültig gelöscht, zusammen mit seinen Versionen.
 - **Versionen** (Uhr-Symbol im Formular): Beim Veröffentlichen, Zurückziehen und Wechsel der bearbeitenden Person wird der bisherige Stand immer aufgehoben, beim Schreiben höchstens alle 10 Minuten. „Diesen Stand übernehmen“ lädt eine Version ins Formular. Gespeichert wird erst danach, und der Stand davor bleibt ebenfalls als Version erhalten.
 
 ---
@@ -141,7 +244,7 @@ Ungültige Angaben (falsche Farbe, Datei nicht gefunden) legen das CMS nicht lah
 
 ### Felder ausblenden
 
-Viele Redaktionen brauchen nicht alle Felder. Mit `fields` werden sie im Formular ausgeblendet:
+Viele Redaktionen brauchen nicht alle Felder. Mit `fields` werden sie im Beitragsformular ausgeblendet. Mit [Inhaltstypen](#inhaltstypen) geht das genauer über `standard`; `fields` gilt dann nur für `posts`, solange dort kein `standard` steht.
 
 | Feld | Inhalt |
 |---|---|
@@ -167,9 +270,12 @@ curl -H "Authorization: Bearer <content_api_key>" \
 
 | Aufruf | Ergebnis |
 |---|---|
-| `?action=content` | alle **veröffentlichten** Beiträge, neueste zuerst (nach `date`, sonst `publishedAt`) |
+| `?action=content` | alle **veröffentlichten** Beiträge, neueste zuerst (nach `date`, sonst `publishedAt`), unter `posts` |
 | `?action=content&limit=10&offset=0` | Seitenweise |
 | `?action=content&slug=mein-beitrag` | ein einzelner Beitrag |
+| `?action=content&type=team` | alle veröffentlichten Einträge einer Sammlung unter `entries`, in der Reihenfolge aus `sort`; `limit`, `offset`, `slug` und `id` gehen auch hier |
+| `?action=content&type=hours` | ein einzelner Inhalt, direkt als Objekt |
+| `?action=content-all` | alles auf einmal: `{"content": {"posts": […], "team": […], "hours": {…}}}` |
 
 Statt `Authorization: Bearer …` geht auch der Header `X-API-Key: …`. Entwürfe werden nie ausgeliefert.
 
@@ -195,6 +301,32 @@ Antwort (gekürzt):
 ```
 
 Bild-URLs sind absolut. Der Build kann sie direkt verlinken oder herunterladen und mit der Website ausliefern. Leere Felder fehlen in der Antwort, z. B. `featuredImageAlt`, wenn keine Bildbeschreibung eingetragen ist.
+
+Einträge anderer Inhaltstypen sehen genauso aus und haben zusätzlich `type` und ihre eigenen Felder unter `fields` (Format siehe [Feldtypen](#feldtypen)):
+
+```json
+{
+  "success": true,
+  "data": {
+    "type": "team",
+    "entries": [
+      {
+        "id": "…", "type": "team", "title": "Anna Beispiel", "slug": "anna-beispiel", "status": "published",
+        "fields": {
+          "role": "Trainerin",
+          "photo": { "src": "https://deine-domain.de/cms/uploads/…webp", "alt": "Porträt" },
+          "email": "anna@example.org"
+        },
+        "createdAt": "…", "updatedAt": "…", "publishedAt": "…"
+      }
+    ],
+    "total": 4, "limit": 4, "offset": 0,
+    "baseUrl": "https://deine-domain.de/cms"
+  }
+}
+```
+
+Einzelne Inhalte haben weder Titel noch Status: `{"id": "single-hours", "type": "hours", "fields": {…}, "updatedAt": "…"}`.
 
 Besondere Elemente im `content`, die die Website gestalten sollte:
 
@@ -223,12 +355,14 @@ X-Flaty-Deploy-Id: d1765450000000
 X-Flaty-Signature: sha256=<HMAC-SHA256 des Bodys mit webhook.secret>
 
 {"event":"deploy","source":"flaty-cms","site":"…","timestamp":"…","triggeredBy":"…",
- "publishedPosts":12,"contentUrl":"https://deine-domain.de/cms/api.php?action=content",
+ "publishedPosts":12,"publishedEntries":19,
+ "contentUrl":"https://deine-domain.de/cms/api.php?action=content",
+ "contentAllUrl":"https://deine-domain.de/cms/api.php?action=content-all",
  "deployId":"d1765450000000",
  "callbackUrl":"https://deine-domain.de/cms/api.php?action=deploy-callback&token=…&deploy=d1765450000000"}
 ```
 
-Antwortet der Empfänger nicht mit 2xx, zeigt das CMS einen Fehler an. In einem eigenen `webhook.body` lassen sich die Werte als Platzhalter einsetzen: `{{callbackUrl}}`, `{{contentUrl}}`, `{{deployId}}`, `{{site}}`, `{{triggeredBy}}`, `{{timestamp}}`, `{{publishedPosts}}`.
+Antwortet der Empfänger nicht mit 2xx, zeigt das CMS einen Fehler an. In einem eigenen `webhook.body` lassen sich die Werte als Platzhalter einsetzen: `{{callbackUrl}}`, `{{contentUrl}}`, `{{contentAllUrl}}`, `{{deployId}}`, `{{site}}`, `{{triggeredBy}}`, `{{timestamp}}`, `{{publishedPosts}}` (nur Beiträge), `{{publishedEntries}}` (alle Sammlungen).
 
 ### 3. Rückmeldung vom Build (optional)
 
@@ -322,7 +456,7 @@ Die Oberfläche nutzt Hash-URLs (`/cms/#/posts/…`) und relative Pfade. Dadurch
 
 ## Sicherheit
 
-- `config.php`, `core/` und `data/` sind per `.htaccess` gesperrt. Zusätzlich hat jeder Beitrag eine zufällige UUID als Dateinamen.
+- `config.php`, `core/` und `data/` sind per `.htaccess` gesperrt. Zusätzlich hat jeder Eintrag eine zufällige UUID als Dateinamen.
 - Anmeldung über PHP-Sessions (HttpOnly-Cookie, nur für den CMS-Ordner), CSRF-Token für alle Änderungen.
 - Nach 8 Fehlversuchen pro IP ist der Login 15 Minuten gesperrt.
 - Uploads: nur Bilder und PDFs, der Inhalt wird gegen die Endung geprüft. SVGs mit Skripten werden abgelehnt, und im Ordner `uploads/` wird nie PHP ausgeführt.

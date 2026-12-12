@@ -77,6 +77,7 @@ function config(?string $key = null)
 			'site_name' => '',
 			'branding' => [],
 			'fields' => [],
+			'types' => null,
 			'users' => [],
 			'session_hours' => 8,
 			'content_api_key' => '',

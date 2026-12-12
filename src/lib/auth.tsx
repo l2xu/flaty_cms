@@ -1,14 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { api, errorMessage, onUnauthorized, setCsrfToken } from "@/lib/api";
-import {
-	applyBranding,
-	DEFAULT_BRANDING,
-	DEFAULT_FIELDS,
-	DEFAULT_LABELS,
-	type Branding,
-	type Fields,
-	type Labels,
-} from "@/lib/branding";
+import { applyBranding, DEFAULT_BRANDING, type Branding } from "@/lib/branding";
+import { DEFAULT_TYPES, type ContentType } from "@/lib/content-types";
 
 export interface SessionUser {
 	username: string;
@@ -20,8 +13,9 @@ interface SessionData {
 	csrf: string | null;
 	version: string;
 	branding: Branding;
-	labels: Labels;
-	fields: Fields;
+	types: ContentType[];
+	/** Hinweise zu fehlerhaften Angaben in config.php */
+	warnings: string[];
 }
 
 const FALLBACK_SESSION: SessionData = {
@@ -29,16 +23,17 @@ const FALLBACK_SESSION: SessionData = {
 	csrf: null,
 	version: "",
 	branding: DEFAULT_BRANDING,
-	labels: DEFAULT_LABELS,
-	fields: DEFAULT_FIELDS,
+	types: DEFAULT_TYPES,
+	warnings: [],
 };
 
 interface AuthContextValue {
 	user: SessionUser | null;
 	version: string;
 	branding: Branding;
-	labels: Labels;
-	fields: Fields;
+	/** Inhaltstypen aus config.php, in der Reihenfolge der Navigation */
+	types: ContentType[];
+	warnings: string[];
 	loading: boolean;
 	/** z. B. „config.php fehlt“ – wird auf der Login-Seite angezeigt */
 	setupError: string | null;
@@ -101,8 +96,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 				user: session?.user ?? null,
 				version: session?.version ?? "",
 				branding: session?.branding ?? DEFAULT_BRANDING,
-				labels: session?.labels ?? DEFAULT_LABELS,
-				fields: session?.fields ?? DEFAULT_FIELDS,
+				types: session?.types?.length ? session.types : DEFAULT_TYPES,
+				warnings: session?.warnings ?? [],
 				loading,
 				setupError,
 				login,

@@ -2,9 +2,12 @@
 /**
  * Flaty CMS – öffentliche, schreibgeschützte Content-API für den Website-Build.
  *
- *   GET api.php?action=content                 → alle veröffentlichten Beiträge
- *   GET api.php?action=content&limit=10&offset=0
- *   GET api.php?action=content&slug=mein-beitrag
+ *   GET api.php?action=content                      → veröffentlichte Beiträge (wie früher, Schlüssel „posts“)
+ *   GET api.php?action=content&type=team            → veröffentlichte Einträge einer Sammlung („entries“)
+ *   GET api.php?action=content&type=team&limit=10&offset=0
+ *   GET api.php?action=content&type=posts&slug=mein-beitrag   (oder &id=…)
+ *   GET api.php?action=content&type=oeffnungszeiten → ein einzelner Inhalt
+ *   GET api.php?action=content-all                  → alles auf einmal
  *
  * Authentifizierung per API-Key (config.php → content_api_key):
  *   Authorization: Bearer <key>   oder   X-API-Key: <key>
@@ -47,37 +50,103 @@ function require_api_key(): void
 }
 
 /** uploads/… → https://example.com/cms/uploads/… */
-function absolutize_media(array $post): array
+function absolute_media_url(string $value): string
 {
-	$base = base_url() . '/';
+	return strpos($value, 'uploads/') === 0 ? base_url() . '/' . $value : $value;
+}
+
+/** Bilder und Links im HTML des Editors */
+function absolutize_html(string $html): string
+{
+	return preg_replace('/(\s(?:src|href)=")uploads\//i', '$1' . base_url() . '/uploads/', $html) ?? $html;
+}
+
+/** Medienpfade in eingebauten und eigenen Feldern in absolute URLs umwandeln */
+function absolutize_entry(array $type, array $entry): array
+{
 	foreach (['featuredImage', 'ogImage'] as $field) {
-		if (isset($post[$field]) && is_string($post[$field]) && strpos($post[$field], 'uploads/') === 0) {
-			$post[$field] = $base . $post[$field];
+		if (isset($entry[$field]) && is_string($entry[$field])) {
+			$entry[$field] = absolute_media_url($entry[$field]);
 		}
 	}
-	if (isset($post['content']) && is_string($post['content'])) {
-		$post['content'] = preg_replace('/(\s(?:src|href)=")uploads\//i', '$1' . $base . 'uploads/', $post['content']) ?? $post['content'];
+	if (isset($entry['content']) && is_string($entry['content'])) {
+		$entry['content'] = absolutize_html($entry['content']);
 	}
-	return $post;
+	if ($type['fields']) {
+		$values = is_array($entry['fields'] ?? null) ? $entry['fields'] : [];
+		$entry['fields'] = (object) public_field_values($type['fields'], $values);
+	}
+	return $entry;
 }
 
-function published_posts(): array
+/**
+ * Nur Felder, die in config.php stehen – mit absoluten Medien-URLs.
+ * Werte entfernter Felder bleiben gespeichert, werden aber nicht mehr ausgeliefert.
+ */
+function public_field_values(array $definitions, array $values): array
 {
-	$posts = array_values(array_filter(all_posts(), function ($post) {
-		return ($post['status'] ?? '') === 'published';
-	}));
-	usort($posts, function ($a, $b) {
-		$da = (string) (($a['date'] ?? '') ?: ($a['publishedAt'] ?? ''));
-		$db = (string) (($b['date'] ?? '') ?: ($b['publishedAt'] ?? ''));
-		return strcmp($db, $da);
-	});
-	return array_map(function (array $post) {
-		unset($post['updatedBy']); // intern: wer zuletzt gespeichert hat
-		return absolutize_media($post);
-	}, $posts);
+	$out = [];
+	foreach ($definitions as $field) {
+		$key = $field['key'];
+		if (!array_key_exists($key, $values)) {
+			continue;
+		}
+		$value = $values[$key];
+		switch ($field['type']) {
+			case 'image':
+				if (is_array($value) && isset($value['src'])) {
+					$value['src'] = absolute_media_url((string) $value['src']);
+				}
+				break;
+			case 'gallery':
+				$value = array_map(function ($image) {
+					if (is_array($image) && isset($image['src'])) {
+						$image['src'] = absolute_media_url((string) $image['src']);
+					}
+					return $image;
+				}, is_array($value) ? $value : []);
+				break;
+			case 'file':
+				$value = is_string($value) ? absolute_media_url($value) : $value;
+				break;
+			case 'richtext':
+				$value = is_string($value) ? absolutize_html($value) : $value;
+				break;
+			case 'list':
+				$value = array_map(function ($row) use ($field) {
+					return (object) public_field_values($field['fields'], is_array($row) ? $row : []);
+				}, is_array($value) ? $value : []);
+				break;
+		}
+		$out[$key] = $value;
+	}
+	return $out;
 }
 
-function handle_content_api(): void
+function public_entry(array $type, array $entry): array
+{
+	unset($entry['updatedBy'], $entry['order']); // intern
+	if ($type['single']) {
+		unset($entry['status'], $entry['title'], $entry['slug'], $entry['author'], $entry['publishedAt']);
+	}
+	return absolutize_entry($type, $entry);
+}
+
+/** Veröffentlichte Einträge einer Sammlung in der Reihenfolge aus config.php */
+function published_entries(array $type): array
+{
+	$entries = array_values(array_filter(all_entries($type['key']), 'is_published'));
+	return array_map(function (array $entry) use ($type) {
+		return public_entry($type, $entry);
+	}, sort_entries($type, $entries));
+}
+
+function public_single(array $type): array
+{
+	return public_entry($type, find_single($type));
+}
+
+function content_preflight(): void
 {
 	if (request_method() === 'OPTIONS') {
 		http_response_code(204);
@@ -88,15 +157,33 @@ function handle_content_api(): void
 	}
 	require_method('GET');
 	require_api_key();
+}
+
+function handle_content_api(): void
+{
+	content_preflight();
+
+	// Ohne type: Beiträge im alten Format (Schlüssel „posts“)
+	$typeKey = query('type');
+	$legacy = $typeKey === '';
+	if ($legacy && !isset(content_types()['posts'])) {
+		throw new HttpError('Bitte den Inhaltstyp angeben, z. B. ?action=content&type=' . array_key_first(content_types()) . ' (oder ?action=content-all für alles).', 404);
+	}
+	$type = require_type($legacy ? 'posts' : $typeKey);
+
+	if ($type['single']) {
+		json_ok(public_single($type), 200, cors_headers());
+	}
 
 	$slug = query('slug');
-	if ($slug !== '') {
-		foreach (published_posts() as $post) {
-			if (($post['slug'] ?? '') === $slug) {
-				json_ok($post, 200, cors_headers());
+	$id = query('id');
+	if ($slug !== '' || $id !== '') {
+		foreach (published_entries($type) as $entry) {
+			if (($slug !== '' && ($entry['slug'] ?? '') === $slug) || ($id !== '' && $entry['id'] === $id)) {
+				json_ok($entry, 200, cors_headers());
 			}
 		}
-		throw new HttpError('Beitrag nicht gefunden.', 404);
+		throw new HttpError('Eintrag nicht gefunden.', 404);
 	}
 
 	$limit = query('limit');
@@ -108,16 +195,32 @@ function handle_content_api(): void
 		throw new HttpError('Ungültiger offset-Parameter.', 400);
 	}
 
-	$posts = published_posts();
-	$total = count($posts);
+	$entries = published_entries($type);
+	$total = count($entries);
 	$offsetValue = (int) $offset;
 	$limitValue = $limit === '' ? $total : (int) $limit;
 
-	json_ok([
-		'posts' => array_slice($posts, $offsetValue, $limitValue),
+	$result = $legacy ? [] : ['type' => $type['key']];
+	$result[$legacy ? 'posts' : 'entries'] = array_slice($entries, $offsetValue, $limitValue);
+	json_ok($result + [
 		'total' => $total,
 		'limit' => $limitValue,
 		'offset' => $offsetValue,
+		'baseUrl' => base_url(),
+		'generatedAt' => now_iso(),
+	], 200, cors_headers());
+}
+
+/** Alle Inhaltstypen auf einmal: Sammlungen als Liste, einzelne Inhalte als Objekt */
+function handle_content_all(): void
+{
+	content_preflight();
+	$content = [];
+	foreach (content_types() as $key => $type) {
+		$content[$key] = $type['single'] ? public_single($type) : published_entries($type);
+	}
+	json_ok([
+		'content' => $content,
 		'baseUrl' => base_url(),
 		'generatedAt' => now_iso(),
 	], 200, cors_headers());

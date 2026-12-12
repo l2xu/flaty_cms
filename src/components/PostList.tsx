@@ -1,4 +1,4 @@
-import { Post } from "@/types/post";
+import type { Post } from "@/types/post";
 import { PostCard } from "@/components/PostCard";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -15,19 +15,22 @@ import { Link } from "react-router";
 import { toast } from "sonner";
 import { api, errorMessage } from "@/lib/api";
 import { formatDate, statusLabel } from "@/lib/format";
-import { useAuth } from "@/lib/auth";
 import { useDeploy, type AutoDeployResult } from "@/lib/deploy";
+import { entryPath, formatFieldValue, newEntryPath, summaryColumn, type ContentType } from "@/lib/content-types";
 
 interface PostListProps {
+	type: ContentType;
 	posts: Post[];
+	/** true = es gibt Einträge, aber keiner passt zum Filter */
+	filtered?: boolean;
 	viewMode: "grid" | "table";
 	/** Nach Löschen/Veröffentlichen neu laden */
 	onChanged: () => void;
 }
 
-export function PostList({ posts, viewMode, onChanged }: PostListProps) {
-	const { labels } = useAuth();
+export function PostList({ type, posts, filtered = false, viewMode, onChanged }: PostListProps) {
 	const { announce } = useDeploy();
+	const column = summaryColumn(type);
 
 	// Löschen = in den Papierkorb; Veröffentlichtes nur nach Rückfrage, weil es von der Website verschwindet
 	const handleDelete = async (id: string) => {
@@ -40,14 +43,17 @@ export function PostList({ posts, viewMode, onChanged }: PostListProps) {
 			return;
 		}
 		try {
-			const result = await api<{ deploy: AutoDeployResult | null }>("post-delete", { query: { id }, post: true });
+			const result = await api<{ deploy: AutoDeployResult | null }>("post-delete", {
+				query: { id, type: type.key },
+				post: true,
+			});
 			const undo = async () => {
 				try {
 					const restored = await api<{ deploy: AutoDeployResult | null }>("trash-restore", {
 						query: { id },
 						body: { keepStatus: true },
 					});
-					announce(`${labels.post} wiederhergestellt`, restored.deploy);
+					announce(`${type.singular} wiederhergestellt`, restored.deploy);
 					onChanged();
 				} catch (error) {
 					toast.error(errorMessage(error, "Konnte nicht wiederhergestellt werden"));
@@ -59,26 +65,31 @@ export function PostList({ posts, viewMode, onChanged }: PostListProps) {
 			});
 			onChanged();
 		} catch (error) {
-			toast.error(errorMessage(error, `${labels.post} konnte nicht gelöscht werden`));
+			toast.error(errorMessage(error, `${type.singular} konnte nicht gelöscht werden`));
 		}
 	};
 
 	const handlePublish = async (id: string) => {
 		try {
-			const result = await api<{ deploy: AutoDeployResult | null }>("post-publish", { query: { id }, post: true });
-			announce(`${labels.post} veröffentlicht`, result.deploy);
+			const result = await api<{ deploy: AutoDeployResult | null }>("post-publish", {
+				query: { id, type: type.key },
+				post: true,
+			});
+			announce(`${type.singular} veröffentlicht`, result.deploy);
 			onChanged();
 		} catch (error) {
-			toast.error(errorMessage(error, `${labels.post} konnte nicht veröffentlicht werden`));
+			toast.error(errorMessage(error, `${type.singular} konnte nicht veröffentlicht werden`));
 		}
 	};
 
 	if (posts.length === 0) {
 		return (
 			<div className="flex flex-col items-center justify-center py-12 text-center">
-				<p className="text-muted-foreground mb-4">Keine {labels.posts} gefunden</p>
+				<p className="text-muted-foreground mb-4">
+					{filtered ? `Keine ${type.plural} gefunden` : `Noch keine ${type.plural} angelegt`}
+				</p>
 				<Button asChild>
-					<Link to="/posts/new">{labels.newPost}</Link>
+					<Link to={newEntryPath(type.key)}>{type.newLabel}</Link>
 				</Button>
 			</div>
 		);
@@ -89,7 +100,7 @@ export function PostList({ posts, viewMode, onChanged }: PostListProps) {
 		return (
 			<div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
 				{posts.map((post) => (
-					<PostCard key={post.id} post={post} />
+					<PostCard key={post.id} type={type} post={post} />
 				))}
 			</div>
 		);
@@ -101,8 +112,8 @@ export function PostList({ posts, viewMode, onChanged }: PostListProps) {
 			<Table>
 				<TableHeader>
 					<TableRow>
-						<TableHead>Titel</TableHead>
-						<TableHead className="hidden lg:table-cell">Autor</TableHead>
+						<TableHead>{type.title.label}</TableHead>
+						<TableHead className="hidden lg:table-cell">{column ? column.label : "Autor"}</TableHead>
 						<TableHead>Status</TableHead>
 						<TableHead className="hidden lg:table-cell">Erstellt</TableHead>
 						<TableHead>Veröffentlicht</TableHead>
@@ -115,7 +126,7 @@ export function PostList({ posts, viewMode, onChanged }: PostListProps) {
 							<TableCell className="font-medium">
 								<div>
 									<Link
-										to={`/posts/${post.id}`}
+										to={entryPath(type.key, post.id)}
 										className="hover:underline"
 									>
 										{post.title}
@@ -131,7 +142,9 @@ export function PostList({ posts, viewMode, onChanged }: PostListProps) {
 									)}
 								</div>
 							</TableCell>
-							<TableCell className="hidden lg:table-cell">{post.author}</TableCell>
+							<TableCell className="hidden lg:table-cell">
+								{column ? formatFieldValue(column, post.fields?.[column.key]) || "–" : post.author}
+							</TableCell>
 							<TableCell>
 								<Badge
 									variant={
@@ -148,7 +161,7 @@ export function PostList({ posts, viewMode, onChanged }: PostListProps) {
 							<TableCell className="text-right">
 								<div className="flex justify-end gap-2">
 									<Button asChild size="sm" variant="ghost">
-										<Link to={`/posts/${post.id}`} title="Bearbeiten">
+										<Link to={entryPath(type.key, post.id)} title="Bearbeiten">
 											<Edit className="h-4 w-4" />
 										</Link>
 									</Button>

@@ -12,10 +12,22 @@ interface ImagePickerProps {
 	alt?: string;
 	onAltChange?: (alt: string) => void;
 	previewLabel: string;
+	/** id des Alt-Text-Felds (muss im Formular eindeutig sein) */
+	altId?: string;
+	/** kleinere Vorschau, z. B. in Listen */
+	compact?: boolean;
 }
 
 /** Bild auswählen (hochladen oder aus der Mediathek) – für Titelbild und Social-Media-Bild */
-export function ImagePicker({ value, onChange, alt, onAltChange, previewLabel }: ImagePickerProps) {
+export function ImagePicker({
+	value,
+	onChange,
+	alt,
+	onAltChange,
+	previewLabel,
+	altId = "featured-image-alt",
+	compact = false,
+}: ImagePickerProps) {
 	const [uploading, setUploading] = useState(false);
 	const [selecting, setSelecting] = useState(false);
 
@@ -27,7 +39,7 @@ export function ImagePicker({ value, onChange, alt, onAltChange, previewLabel }:
 						<img
 							src={value}
 							alt={alt || previewLabel}
-							className="max-h-56 w-full max-w-sm rounded-lg border object-cover"
+							className={compact ? "max-h-32 w-full max-w-48 rounded-lg border object-cover" : "max-h-56 w-full max-w-sm rounded-lg border object-cover"}
 						/>
 						<button
 							type="button"
@@ -41,11 +53,11 @@ export function ImagePicker({ value, onChange, alt, onAltChange, previewLabel }:
 					</div>
 					{onAltChange && (
 						<div className="flex-1 space-y-1.5">
-							<label className="text-sm font-medium" htmlFor="featured-image-alt">
+							<label className="text-sm font-medium" htmlFor={altId}>
 								Bildbeschreibung (Alt-Text)
 							</label>
 							<Input
-								id="featured-image-alt"
+								id={altId}
 								value={alt ?? ""}
 								maxLength={300}
 								placeholder="z. B. Kinder beim Basteln am Vereinsstand"

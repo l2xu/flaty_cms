@@ -1,4 +1,13 @@
-import { Post, PostStatus } from "@/types/post";
+import type { Post, PostStatus } from "@/types/post";
+import { formatFieldValue, type ContentType } from "@/lib/content-types";
+
+/**
+ * Sortierung in der Liste. „default“ = Reihenfolge des Inhaltstyps aus config.php
+ * (so liefert der Server die Liste schon aus).
+ */
+export type ListSort = "default" | "date-desc" | "date-asc" | "title-asc" | "title-desc";
+
+const SORTS: ListSort[] = ["default", "date-desc", "date-asc", "title-asc", "title-desc"];
 
 /**
  * Filter parameters from URL search params
@@ -7,13 +16,46 @@ export interface PostFilterParams {
 	status?: PostStatus | "all";
 	search?: string;
 	tags?: string[];
-	sort?: "date-desc" | "date-asc" | "title-asc" | "title-desc";
+	sort?: ListSort;
+}
+
+/** Felder, in denen die Suche zusätzlich zu Titel und Auszug sucht */
+const SEARCHABLE = ["text", "textarea", "email", "tel", "select", "url", "tags"];
+
+/** Beschriftung der Standard-Sortierung eines Inhaltstyps */
+export function defaultSortLabel(type: ContentType): string {
+	const sort = type.sort ?? "newest";
+	if (sort === "newest") return "Neueste zuerst";
+	if (sort === "oldest") return "Älteste zuerst";
+	if (sort === "title") return `${type.title.label} A–Z`;
+	if (sort === "manual") return "Eigene Reihenfolge";
+	const desc = sort.startsWith("-");
+	const field = type.fields.find((f) => f.key === sort.replace(/^-/, ""));
+	return `${field?.label ?? sort}${desc ? " absteigend" : ""}`;
+}
+
+/** Weitere Sortierungen (ohne die, die der Standard schon abdeckt) */
+export function sortOptions(type: ContentType): { value: ListSort; label: string }[] {
+	const options: { value: ListSort; label: string }[] = [{ value: "default", label: defaultSortLabel(type) }];
+	if (type.sort !== "newest") options.push({ value: "date-desc", label: "Neueste zuerst" });
+	if (type.sort !== "oldest") options.push({ value: "date-asc", label: "Älteste zuerst" });
+	if (type.sort !== "title") options.push({ value: "title-asc", label: `${type.title.label} A–Z` });
+	options.push({ value: "title-desc", label: `${type.title.label} Z–A` });
+	return options;
+}
+
+function searchText(type: ContentType, post: Post): string {
+	const parts = [post.title, post.excerpt ?? ""];
+	for (const field of type.fields) {
+		if (SEARCHABLE.includes(field.type)) parts.push(formatFieldValue(field, post.fields?.[field.key]));
+	}
+	return parts.join(" ").toLocaleLowerCase("de-DE");
 }
 
 /**
  * Filter posts based on search params
  */
-export function filterPosts(posts: Post[], params: PostFilterParams): Post[] {
+export function filterPosts(type: ContentType, posts: Post[], params: PostFilterParams): Post[] {
 	let filtered = [...posts];
 
 	// Filter by status
@@ -21,39 +63,30 @@ export function filterPosts(posts: Post[], params: PostFilterParams): Post[] {
 		filtered = filtered.filter((post) => post.status === params.status);
 	}
 
-	// Filter by search (title and excerpt)
+	// Suche in Titel, Auszug und kurzen eigenen Feldern (z. B. Funktion, Ort)
 	if (params.search && params.search.trim()) {
-		const searchLower = params.search.toLowerCase().trim();
-		filtered = filtered.filter(
-			(post) =>
-				post.title.toLowerCase().includes(searchLower) ||
-				post.excerpt?.toLowerCase().includes(searchLower),
-		);
+		const searchLower = params.search.toLocaleLowerCase("de-DE").trim();
+		filtered = filtered.filter((post) => searchText(type, post).includes(searchLower));
 	}
 
 	// Filter by tags
 	if (params.tags && params.tags.length > 0) {
-		filtered = filtered.filter((post) =>
-			params.tags?.some((tag) => post.tags?.includes(tag)),
-		);
+		filtered = filtered.filter((post) => params.tags?.some((tag) => post.tags?.includes(tag)));
 	}
 
-	// Sort posts
-	const sortBy = params.sort || "date-desc";
+	const sortBy = params.sort || "default";
+	if (sortBy === "default") return filtered;
+	const time = (post: Post) => new Date(post.date || post.createdAt).getTime() || 0;
 	filtered.sort((a, b) => {
 		switch (sortBy) {
 			case "date-desc":
-				return (
-					new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-				);
+				return time(b) - time(a);
 			case "date-asc":
-				return (
-					new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime()
-				);
+				return time(a) - time(b);
 			case "title-asc":
-				return a.title.localeCompare(b.title);
+				return a.title.localeCompare(b.title, "de");
 			case "title-desc":
-				return b.title.localeCompare(a.title);
+				return b.title.localeCompare(a.title, "de");
 			default:
 				return 0;
 		}
@@ -70,54 +103,31 @@ export function getAllTags(posts: Post[]): string[] {
 	posts.forEach((post) => {
 		post.tags?.forEach((tag) => tagSet.add(tag));
 	});
-	return Array.from(tagSet).sort();
+	return Array.from(tagSet).sort((a, b) => a.localeCompare(b, "de"));
 }
 
 /**
  * Parse filter params from URL search params
  */
-export function parseFilterParams(
-	searchParams: Record<string, string | string[] | undefined>,
-): PostFilterParams {
+export function parseFilterParams(searchParams: Record<string, string | string[] | undefined>): PostFilterParams {
 	const params: PostFilterParams = {};
+	const first = (value: string | string[] | undefined) => (Array.isArray(value) ? value[0] : value);
 
-	// Parse status
-	if (searchParams.status) {
-		const status = Array.isArray(searchParams.status)
-			? searchParams.status[0]
-			: searchParams.status;
-		if (status === "all" || status === "draft" || status === "published") {
-			params.status = status;
-		}
+	const status = first(searchParams.status);
+	if (status === "all" || status === "draft" || status === "published") {
+		params.status = status;
 	}
 
-	// Parse search
-	if (searchParams.search) {
-		params.search = Array.isArray(searchParams.search)
-			? searchParams.search[0]
-			: searchParams.search;
-	}
+	const search = first(searchParams.search);
+	if (search) params.search = search;
 
-	// Parse tags
 	if (searchParams.tags) {
-		params.tags = Array.isArray(searchParams.tags)
-			? searchParams.tags
-			: [searchParams.tags];
+		params.tags = Array.isArray(searchParams.tags) ? searchParams.tags : [searchParams.tags];
 	}
 
-	// Parse sort
-	if (searchParams.sort) {
-		const sort = Array.isArray(searchParams.sort)
-			? searchParams.sort[0]
-			: searchParams.sort;
-		if (
-			sort === "date-desc" ||
-			sort === "date-asc" ||
-			sort === "title-asc" ||
-			sort === "title-desc"
-		) {
-			params.sort = sort;
-		}
+	const sort = first(searchParams.sort);
+	if (sort && SORTS.includes(sort as ListSort)) {
+		params.sort = sort as ListSort;
 	}
 
 	return params;

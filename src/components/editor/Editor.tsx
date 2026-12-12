@@ -26,6 +26,8 @@ interface EditorProps {
 	showStats?: boolean;
 	/** Editable state */
 	editable?: boolean;
+	/** Kleiner Editor für eigene Textfelder (niedriger, ohne Statistik) */
+	compact?: boolean;
 }
 
 function imageFiles(list: FileList | null | undefined): File[] {
@@ -61,9 +63,11 @@ export function Editor({
 	content,
 	onChange,
 	placeholder,
-	showStats = true,
+	showStats,
 	editable = true,
+	compact = false,
 }: EditorProps) {
+	showStats ??= !compact;
 	// Zuletzt bekannter Inhalt: Updates ohne echte Änderung (z. B. Normalisierungen
 	// durch Erweiterungen beim Laden) lösen kein onChange aus.
 	const lastHtml = useRef(content || "");
@@ -96,7 +100,7 @@ export function Editor({
 		immediatelyRender: false,
 		editorProps: {
 			attributes: {
-				class: "tiptap-editor focus:outline-none min-h-[300px] px-4 py-3",
+				class: `tiptap-editor focus:outline-none ${compact ? "min-h-[120px]" : "min-h-[300px]"} px-4 py-3`,
 			},
 			handleDrop: (view, event, _slice, moved) => {
 				const files = imageFiles(event.dataTransfer?.files);
