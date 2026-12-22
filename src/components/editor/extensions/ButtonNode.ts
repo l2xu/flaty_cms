@@ -37,6 +37,9 @@ export const ButtonNode = Node.create({
 		return [
 			{
 				tag: "a.btn",
+				// Vor der Link-Erweiterung (Standard 50) prüfen, sonst wird der Button
+				// beim erneuten Öffnen zu einem normalen Link
+				priority: 100,
 				getAttrs: (element) => {
 					const el = element as HTMLAnchorElement;
 					return {
