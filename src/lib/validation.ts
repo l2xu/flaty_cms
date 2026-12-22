@@ -142,7 +142,7 @@ export function buildEntrySchema(type: ContentType) {
 		tags: z.array(z.string()).optional(),
 		date: z.string().optional(),
 		metaTitle: z.string().max(70, "Meta-Titel zu lang (max. 70 Zeichen)").optional(),
-		metaDescription: z.string().max(160, "Meta-Description zu lang (max. 160 Zeichen)").optional(),
+		metaDescription: z.string().max(320, "Meta-Description zu lang (max. 320 Zeichen)").optional(),
 		keywords: z.array(z.string()).optional(),
 		ogTitle: z.string().max(95, "OG-Titel zu lang (max. 95 Zeichen)").optional(),
 		ogDescription: z.string().max(200, "OG-Description zu lang (max. 200 Zeichen)").optional(),

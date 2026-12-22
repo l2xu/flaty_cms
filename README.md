@@ -197,7 +197,7 @@ Für jedes Feld außerdem: `label`, `help` (Hilfetext unter dem Feld, z. B. „B
 - **Entwürfe speichern sich selbst**, sobald man kurz aufhört zu tippen. Veröffentlichte Beiträge speichern sich nicht selbst, damit nichts Halbfertiges auf die Website kommt.
 - Zusätzlich hält der Browser eine **Sicherungskopie**. Bricht die Verbindung ab oder wird der Tab geschlossen, bietet das Formular beim nächsten Öffnen an, den Text wiederherzustellen.
 - **Tags** werden beim Tippen aus den vorhandenen vorgeschlagen, so entstehen keine doppelten Schreibweisen.
-- Unter „SEO & Social Media“ zeigt eine **Vorschau**, wie der Beitrag bei Google und beim Teilen aussieht, mit Hinweis auf die passende Textlänge.
+- Unter „SEO & Social Media“ zeigt eine **Vorschau**, wie der Beitrag bei Google und beim Teilen aussieht, mit Hinweis auf die passende Textlänge. Die Meta-Beschreibung darf bis zu 320 Zeichen lang sein, ideal sind 70–155 (Google kürzt längere Texte meist).
 
 ### Papierkorb und Versionen
 

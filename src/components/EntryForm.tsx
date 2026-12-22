@@ -897,7 +897,7 @@ export function EntryForm({ type, post }: EntryFormProps) {
 															/>
 														</FormControl>
 														<FormDescription>
-															<LengthHint length={field.value?.length ?? 0} ideal={[70, 155]} max={160} />
+															<LengthHint length={field.value?.length ?? 0} ideal={[70, 155]} max={320} />
 														</FormDescription>
 														<FormMessage />
 													</FormItem>
