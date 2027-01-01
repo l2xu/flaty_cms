@@ -1,6 +1,6 @@
 # Flaty CMS
 
-Ein kleines Flat-File-CMS für Websites, das auf **ganz normalem Shared Hosting** läuft (z. B. Plesk, All-Inkl, Strato, IONOS). Es braucht weder Datenbank noch Node.js oder Docker, nur **PHP 8**.
+Ein kleines Open-Source-CMS ([MIT-Lizenz](LICENSE)) auf Flat-File-Basis für Websites, das auf **ganz normalem Shared Hosting** läuft (z. B. Plesk, All-Inkl, Strato, IONOS). Es braucht weder Datenbank noch Node.js oder Docker, nur **PHP 8**.
 
 - **Inhaltstypen frei wählbar:** Beiträge, Team, Termine, Referenzen, Öffnungszeiten, Texte der Startseite … Was es gibt und welche Felder sie haben, steht in `config.php`. Die Oberfläche baut daraus die Formulare, siehe [Inhaltstypen](#inhaltstypen).
 - Inhalte werden als JSON-Dateien gespeichert, Bilder als Dateien im Ordner `uploads/`.
@@ -470,3 +470,7 @@ Die Oberfläche nutzt Hash-URLs (`/cms/#/posts/…`) und relative Pfade. Dadurch
 | Speichern gibt HTTP 403 | Web-Firewall (ModSecurity) blockiert HTML im Request. In Plesk unter *Web Application Firewall* für die Domain lockern bzw. die Regel-ID ausschließen. |
 | Content-API meldet „API-Key erforderlich“, obwohl er stimmt | Der Server reicht den `Authorization`-Header nicht weiter. Stattdessen `X-API-Key` verwenden. |
 | Bild-URLs in der API zeigen auf die falsche Domain | `public_url` in `config.php` setzen. |
+
+## Lizenz
+
+Flaty CMS ist Open Source und steht unter der [MIT-Lizenz](LICENSE). Du darfst es kostenlos nutzen, verändern und weitergeben, auch kommerziell. Der Copyright-Hinweis und der Lizenztext müssen dabei in allen Kopien erhalten bleiben. Eine Gewährleistung gibt es nicht.
